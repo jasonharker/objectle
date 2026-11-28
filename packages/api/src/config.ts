@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { dayOf } from '@objectle/shared/calendar';
 
 export interface Config {
   signingKey: string;
@@ -28,15 +29,6 @@ function tcpPort(env: Env, name: string, fallback: string): number {
   return Number(port);
 }
 
-/** A YYYY-MM-DD date that exists: it survives a round trip through Date, which rolls 02-30 over to 03-02. */
-function isCalendarDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return false;
-  const [, year, month, day] = match.map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-}
-
 /**
  * Read the API's configuration from the environment; the signing key is a
  * secret, never a default. OBJECTLE_DATABASE_URL (a postgres:// connection
@@ -48,7 +40,7 @@ export function loadConfig(env: Env): Config {
   if (signingKey.length < 32) throw new Error('OBJECTLE_SIGNING_KEY must be at least 32 characters');
 
   const launchDate = required(env, 'OBJECTLE_LAUNCH_DATE');
-  if (!isCalendarDate(launchDate)) throw new Error('OBJECTLE_LAUNCH_DATE must be a YYYY-MM-DD Pacific date');
+  if (dayOf(launchDate) === undefined) throw new Error('OBJECTLE_LAUNCH_DATE must be a YYYY-MM-DD Pacific date');
 
   const port = tcpPort(env, 'PORT', '8080');
   const metricsPort = tcpPort(env, 'OBJECTLE_METRICS_PORT', '9464');

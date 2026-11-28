@@ -16,10 +16,10 @@ import type {
   StageAsset,
   WrongGuess,
 } from '@objectle/shared';
+import { puzzleNumberAt } from '@objectle/shared/calendar';
 import { revealStageCount, type Content, type StageAsset as BundledAsset } from './content.ts';
 import { feedback } from './feedback.ts';
 import { signPlayToken, verifyPlayToken, type Progress } from './play-token.ts';
-import { puzzleNumberAt } from './puzzle-clock.ts';
 import type { ResultCounters } from './result-counters.ts';
 
 export { loadContent } from './content.ts';

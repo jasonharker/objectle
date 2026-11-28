@@ -1,7 +1,7 @@
 import { buildApp, buildMetricsApp, loadContent } from './app.ts';
 import { loadConfig } from './config.ts';
 import { postgresResultCounters } from './postgres-result-counters.ts';
-import { puzzleNumberAt } from './puzzle-clock.ts';
+import { puzzleNumberAt } from '@objectle/shared/calendar';
 
 const config = loadConfig(process.env);
 const resultCounters = await postgresResultCounters(config.databaseUrl);

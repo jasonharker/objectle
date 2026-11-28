@@ -1,7 +1,7 @@
 import type { Object3D } from 'three';
 import type { GameResponse, WrongGuess } from '@objectle/shared';
 import { creditItem } from './credit.ts';
-import { guessHeadingRow, guessRow } from './guess-row.ts';
+import { guessHeadingRow, guessRow, span } from './guess-row.ts';
 import { distributionRows } from './distribution.ts';
 import { loadGuessVocabulary, outageMessage, startGame, submitGuess } from './game.ts';
 import { dailyObjectModel, loadModel, modelMediaType } from './model-loader.ts';
@@ -123,20 +123,14 @@ function renderEndOfGame({ puzzleNumber, endOfGame, result }: GameResponse) {
     beatPercentage === null
       ? `You are the first to finish #${puzzleNumber}.`
       : `You beat ${Math.round(beatPercentage)}% of the other players who finished #${puzzleNumber}.`;
-  const span = (className: string, text = '') => {
-    const element = document.createElement('span');
-    element.className = className;
-    element.textContent = text;
-    return element;
-  };
   document.querySelector('#distribution')!.replaceChildren(
     ...distributionRows(distribution, result).map(({ label, accessibleLabel, count, share, isPlayer }) => {
       const item = document.createElement('li');
       item.classList.toggle('is-player', isPlayer);
       // The visible label, bar and count repeat the hidden sentence, so screen readers skip them.
-      const visible = [span('label', label), span('track'), span('count', String(count))];
+      const visible = [span('label', label), span('track', ''), span('count', String(count))];
       if (isPlayer) visible[0]!.append(' ', span('you', 'you'));
-      visible[1]!.append(span('fill'));
+      visible[1]!.append(span('fill', ''));
       visible[1]!.style.setProperty('--share', String(share));
       for (const element of visible) element.setAttribute('aria-hidden', 'true');
       item.append(span('visually-hidden', accessibleLabel), ...visible);

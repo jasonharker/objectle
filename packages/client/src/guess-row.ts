@@ -35,7 +35,7 @@ export function feedbackCells({ category, size, naturalOrMade, primaryMaterial }
   ];
 }
 
-function span(className: string, text: string): HTMLSpanElement {
+export function span(className: string, text: string): HTMLSpanElement {
   const element = document.createElement('span');
   element.className = className;
   element.textContent = text;

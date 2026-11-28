@@ -20,34 +20,6 @@ const fallbacks: Record<DifficultyRating, DifficultyRating[]> = {
   hard: ['hard', 'medium', 'easy'],
 };
 
-/** A YYYY-MM-DD date that exists, as a count of days since 1970-01-01; undefined if it is not one. */
-export function dayOf(date: unknown): number | undefined {
-  const match = typeof date === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(date) : null;
-  if (!match) return undefined;
-  const [, year, month, day] = match.map(Number);
-  const time = Date.UTC(year, month - 1, day);
-  const parsed = new Date(time);
-  // Date rolls 02-30 over to 03-02, so a date that does not exist fails the round trip.
-  if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) {
-    return undefined;
-  }
-  return time / DAY_MS;
-}
-
-const pacificDate = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/Los_Angeles',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-/** The Pacific date at an instant, YYYY-MM-DD: the day turns over at midnight Pacific. */
-export function pacificDateAt(now: Date): string {
-  const parts = pacificDate.formatToParts(now);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)!.value;
-  return `${part('year')}-${part('month')}-${part('day')}`;
-}
-
 export interface Plan {
   /** Every Answer Pool object, with its Difficulty Rating. */
   answerPool: Map<string, DifficultyRating>;
@@ -57,7 +29,7 @@ export interface Plan {
   previous: ScheduleEntry[];
   /** The active Puzzle Number; 0 or less before launch. */
   active: number;
-  /** Day number (see dayOf) of the Launch Date, for the weekday of each Puzzle Number. */
+  /** Day number (see dayOf in @objectle/shared/calendar) of the Launch Date, for the weekday of each Puzzle Number. */
   launchDay: number;
   /** Mixed into the tie-breaking shuffle. */
   seed: string;
