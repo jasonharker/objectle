@@ -393,7 +393,7 @@ describe('image-context', () => {
   });
 });
 
-describe('deploy (dry run)', () => {
+describe('deploy', () => {
   const image = 'registry.example:5000/objectle-content:5e6f7a8b-12';
   const marker = `            reference: ${image} # objectle-content-image`;
 
@@ -437,8 +437,29 @@ describe('deploy (dry run)', () => {
     expect(run.stderr).toContain('no content image marker');
   });
 
+  test('without --dry-run, rewrites the content image marker line in place and nothing else', async () => {
+    const file = await deploymentFile({ contentImage: 'registry.example:5000/objectle-content:pending # objectle-content-image' });
+    const before = await readFile(file, 'utf8');
+    const run = await publish('deploy', '--now', '2027-02-01T12:00:00-08:00', file, image);
+    expect(run.stderr).toBe('');
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('🚀 Deploy objectle-content:5e6f7a8b-12\n');
+    expect(run.stdout).not.toContain('dry run');
+    const after = await readFile(file, 'utf8');
+    expect(after).toBe(before.replace('registry.example:5000/objectle-content:pending', image));
+    expect((await publish('read-back', file)).stdout).toContain(`CONTENT_IMAGE=${image}\n`);
+  });
+
+  test('without --dry-run, a refused first publish leaves the Deployment unchanged', async () => {
+    const file = await deploymentFile({ contentImage: 'registry.example:5000/objectle-content:pending # objectle-content-image' });
+    const before = await readFile(file, 'utf8');
+    const run = await publish('deploy', '--now', '2027-03-01T00:01:00-08:00', file, image);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('no content image has been published');
+    expect(await readFile(file, 'utf8')).toBe(before);
+  });
+
   test.each([
-    ['without --dry-run', ['deploy', 'deployment.yaml', image]],
     ['with a bad instant', ['deploy', '--dry-run', '--now', 'soon', 'deployment.yaml', image]],
     ['with a bad image reference', ['deploy', '--dry-run', 'deployment.yaml', 'objectle content']],
   ])('is a usage error %s', async (_, args) => {

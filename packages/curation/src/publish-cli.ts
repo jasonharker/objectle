@@ -3,7 +3,7 @@
 //   node packages/curation/src/publish-cli.ts read-back <deployment-yaml>
 //   node packages/curation/src/publish-cli.ts fetch-bundle <image> <dir>
 //   node packages/curation/src/publish-cli.ts image-context <bundle-dir> <context-dir>
-//   node packages/curation/src/publish-cli.ts deploy --dry-run [--now <instant>] <deployment-yaml> <image>
+//   node packages/curation/src/publish-cli.ts deploy [--dry-run] [--now <instant>] <deployment-yaml> <image>
 //   node packages/curation/src/publish-cli.ts guard [--now <instant>] <deployed-bundle-dir> <bundle-dir>
 //   node packages/curation/src/publish-cli.ts retain [--dry-run] <deployed-image>
 // read-back prints, from the GitOps repo's objectle Deployment, the Launch
@@ -12,9 +12,10 @@
 // fetch-bundle writes that image's bundle.json, the single file of its top
 // layer, into <dir>, over the registry HTTP API (plain HTTP: the LAN registry).
 // image-context writes a from-scratch Dockerfile and its build context for a
-// built content bundle. deploy applies the first-publish rule and prints the
-// deploy commit it would make; it changes nothing (arming the real deploy
-// commit is the launch switch's step). guard is the midnight guard: it refuses
+// built content bundle. deploy applies the first-publish rule, rewrites the
+// content image marker line in the Deployment in place and prints the deploy
+// commit's message, for the pipeline to commit and push; --dry-run prints the
+// line instead and changes nothing. guard is the midnight guard: it refuses
 // a new bundle whose Schedule differs from the deployed bundle's on any Puzzle
 // Number up to the one active at the instant (--now, the real clock by
 // default), listing each. retain is content image retention, run after a
@@ -38,7 +39,7 @@ const usage = [
   'usage: node packages/curation/src/publish-cli.ts read-back <deployment-yaml>',
   '       node packages/curation/src/publish-cli.ts fetch-bundle <image> <dir>',
   '       node packages/curation/src/publish-cli.ts image-context <bundle-dir> <context-dir>',
-  '       node packages/curation/src/publish-cli.ts deploy --dry-run [--now <instant>] <deployment-yaml> <image>',
+  '       node packages/curation/src/publish-cli.ts deploy [--dry-run] [--now <instant>] <deployment-yaml> <image>',
   '       node packages/curation/src/publish-cli.ts guard [--now <instant>] <deployed-bundle-dir> <bundle-dir>',
   '       node packages/curation/src/publish-cli.ts retain [--dry-run] <deployed-image>',
 ].join('\n');
@@ -182,8 +183,8 @@ async function imageContext(bundleDir: string, contextDir: string): Promise<void
   );
 }
 
-/** The first-publish rule, then the deploy commit the publish would make, printed. */
-async function deployDryRun(file: string, image: string, now: Date): Promise<void> {
+/** The first-publish rule, then the deploy: the marker line rewritten in place (or, dry, printed) and the commit message. */
+async function deploy(file: string, image: string, now: Date, dryRun: boolean): Promise<void> {
   const { launchDate, contentImage, markerLine } = await readBack(file);
   const today = pacificDateAt(now);
   if (contentImage === undefined && !(launchDate > today)) {
@@ -194,8 +195,16 @@ async function deployDryRun(file: string, image: string, now: Date): Promise<voi
   }
   if (markerLine === undefined) fail(`${file} has no content image marker line (${marker}) to rewrite`);
   const line = markerLine!.replace(/reference:\s*\S+/, `reference: ${image}`);
-  console.log(`dry run: would rewrite the content image marker line in ${file} to\n${line}`);
-  console.log(`and commit it as\n🚀 Deploy ${image.slice(image.lastIndexOf('/') + 1)}`);
+  const message = `🚀 Deploy ${image.slice(image.lastIndexOf('/') + 1)}`;
+  if (dryRun) {
+    console.log(`dry run: would rewrite the content image marker line in ${file} to\n${line}`);
+    console.log(`and commit it as\n${message}`);
+    return;
+  }
+  const text = await readFile(file, 'utf8');
+  await writeFile(file, text.split('\n').map((each) => (each === markerLine ? line : each)).join('\n'));
+  console.log(`rewrote the content image marker line in ${file} to\n${line}`);
+  console.log(`commit it as\n${message}`);
 }
 
 /** A bundle directory's Launch Date and Schedule, as noun by Puzzle Number. */
@@ -359,7 +368,7 @@ const valid =
   (command === 'read-back' && args.length === 1) ||
   (command === 'fetch-bundle' && args.length === 2 && isImage(args[0])) ||
   (command === 'image-context' && args.length === 2) ||
-  (command === 'deploy' && args.length === 2 && values['dry-run'] === true && isImage(args[1]) && !Number.isNaN(now.getTime())) ||
+  (command === 'deploy' && args.length === 2 && isImage(args[1]) && !Number.isNaN(now.getTime())) ||
   (command === 'guard' && args.length === 2 && values['dry-run'] === undefined && !Number.isNaN(now.getTime())) ||
   (command === 'retain' && args.length === 1 && imagePattern.exec(args[0])?.[3] !== undefined);
 if (
@@ -382,7 +391,7 @@ try {
     await imageContext(args[0], args[1]);
     console.log(`wrote the content image's Dockerfile and build context to ${args[1]}`);
   } else if (command === 'deploy') {
-    await deployDryRun(args[0], args[1], now);
+    await deploy(args[0], args[1], now, values['dry-run'] === true);
   } else if (command === 'retain') {
     await retain(args[0], values['dry-run'] === true);
   } else {
