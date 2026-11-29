@@ -30,7 +30,8 @@ import {
 } from '@objectle/shared';
 import { stageFingerprints, type RenderFingerprint } from '@objectle/shared/render-fingerprint';
 import { stageAssetProblems } from '@objectle/shared/stage-assets';
-import { dayOf, pacificDateAt, planSchedule } from './schedule.ts';
+import { dayOf, pacificDateAt } from '@objectle/shared/calendar';
+import { planSchedule } from './schedule.ts';
 
 export const inputFiles = {
   guessVocabulary: 'guess-vocabulary.json',

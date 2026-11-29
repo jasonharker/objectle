@@ -12,7 +12,7 @@
 // (one per line on stderr); or 2 on a usage error.
 import { parseArgs } from 'node:util';
 import { buildContent } from './build.ts';
-import { dayOf } from './schedule.ts';
+import { dayOf } from '@objectle/shared/calendar';
 
 const usage =
   'usage: node packages/curation/src/cli.ts --launch-date <YYYY-MM-DD> (--previous-bundle <dir> | --first-publish) ' +

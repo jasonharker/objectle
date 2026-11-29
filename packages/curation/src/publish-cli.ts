@@ -33,7 +33,7 @@ import { parseArgs } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import type { ScheduleEntry } from '@objectle/shared';
 import { staysInside } from './build.ts';
-import { dayOf, pacificDateAt } from './schedule.ts';
+import { dayOf, pacificDateAt, puzzleNumberAt } from '@objectle/shared/calendar';
 
 const usage = [
   'usage: node packages/curation/src/publish-cli.ts read-back <deployment-yaml>',
@@ -86,8 +86,12 @@ async function readBack(file: string): Promise<ReadBack> {
 
 const manifestTypes = ['application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json'];
 
+async function request(method: string, url: string, headers: Record<string, string> = {}): Promise<Response> {
+  return fetch(url, { method, headers }).catch((error) => fail(`${url} can't be reached: ${error.cause?.message ?? error.message}`));
+}
+
 async function get(url: string, headers: Record<string, string> = {}): Promise<{ body: Buffer; type: string | null }> {
-  const response = await fetch(url, { headers }).catch((error) => fail(`${url} can't be reached: ${error.cause?.message ?? error.message}`));
+  const response = await request('GET', url, headers);
   if (!response.ok) fail(`${url} answered ${response.status}`);
   return { body: Buffer.from(await response.arrayBuffer()), type: response.headers.get('content-type') };
 }
@@ -129,21 +133,25 @@ async function fetchBundle(reference: string, dir: string): Promise<void> {
   await writeFile(join(dir, 'bundle.json'), bundle);
 }
 
+/** A built content bundle directory's bundle.json, as written and parsed. */
+async function readBundle(dir: string): Promise<{ text: string; bundle: any }> {
+  const text = await readFile(join(dir, 'bundle.json'), 'utf8').catch(() =>
+    fail(`${dir} has no bundle.json, so it is not a built content bundle`),
+  );
+  try {
+    return { text, bundle: JSON.parse(text) };
+  } catch {
+    return fail(`${dir}/bundle.json is not JSON`);
+  }
+}
+
 /** The noun-hash shard a noun's files go in: one of 16, by the first hex digit of its SHA-256. */
 const shardOf = (noun: string) => createHash('sha256').update(noun).digest('hex')[0];
 
 async function imageContext(bundleDir: string, contextDir: string): Promise<void> {
   const entries = await readdir(contextDir).catch(() => []);
   if (entries.length > 0) fail(`context directory ${contextDir} is not empty`);
-  const text = await readFile(join(bundleDir, 'bundle.json'), 'utf8').catch(() =>
-    fail(`${bundleDir} has no bundle.json, so it is not a built content bundle`),
-  );
-  let bundle;
-  try {
-    bundle = JSON.parse(text);
-  } catch {
-    fail(`${bundleDir}/bundle.json is not JSON`);
-  }
+  const { text, bundle } = await readBundle(bundleDir);
   /** Each bundle file's shard; a file two nouns name goes with the first. */
   const shards = new Map<string, string>();
   const add = (path: unknown, noun: string) => {
@@ -209,15 +217,7 @@ async function deploy(file: string, image: string, now: Date, dryRun: boolean): 
 
 /** A bundle directory's Launch Date and Schedule, as noun by Puzzle Number. */
 async function readSchedule(dir: string): Promise<{ launchDate: string; nouns: Map<number, string> }> {
-  const text = await readFile(join(dir, 'bundle.json'), 'utf8').catch(() =>
-    fail(`${dir} has no bundle.json, so it is not a built content bundle`),
-  );
-  let bundle;
-  try {
-    bundle = JSON.parse(text);
-  } catch {
-    fail(`${dir}/bundle.json is not JSON`);
-  }
+  const { bundle } = await readBundle(dir);
   if (dayOf(bundle?.launchDate) === undefined || !Array.isArray(bundle.schedule)) {
     fail(`${dir}/bundle.json has no Launch Date or no Schedule`);
   }
@@ -238,7 +238,7 @@ async function guard(deployedDir: string, bundleDir: string, now: Date): Promise
         `${deployed.launchDate}; not deploying`,
     );
   }
-  const active = dayOf(pacificDateAt(now))! - dayOf(deployed.launchDate)! + 1;
+  const active = puzzleNumberAt(now, deployed.launchDate);
   const name = (noun: string | undefined) => (noun === undefined ? 'nothing' : JSON.stringify(noun));
   const differences: string[] = [];
   for (let puzzleNumber = 1; puzzleNumber <= active; puzzleNumber++) {
@@ -270,10 +270,6 @@ const contentRepository = 'objectle-content';
 const keptBefore = 5;
 /** A tag the publish pipeline writes: the content commit's first 8 hex digits, then the build number. */
 const publishTag = /^[0-9a-f]{8}-(\d+)$/;
-
-async function request(method: string, url: string, headers: Record<string, string> = {}): Promise<Response> {
-  return fetch(url, { method, headers }).catch((error) => fail(`${url} can't be reached: ${error.cause?.message ?? error.message}`));
-}
 
 /** Content image retention: keep the deployed image, newer publishes and the five images before it; delete the rest. */
 async function retain(reference: string, dryRun: boolean): Promise<void> {
