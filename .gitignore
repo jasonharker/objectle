@@ -1,2 +1,4 @@
 node_modules/
 dist/
+semgrep.sarif
+trivy-fs.sarif

@@ -1,0 +1,2 @@
+# Replaces semgrep's default ignore list, so keep .gitignore's.
+:include .gitignore

@@ -1,4 +1,4 @@
-// Jenkinsfile for objectle: test, then build the image. Modelled on city-pulse's.
+// Jenkinsfile for objectle: static analysis and tests, then build the image. Modelled on city-pulse's.
 // The registry address is not in this public repo: it comes from the Jenkins
 // global environment variable LAN_REGISTRY.
 //
@@ -47,6 +47,35 @@ spec:
         memory: 128Mi
       limits:
         memory: 256Mi
+  # Static analysis (tools/lint.sh); the JS check reuses the node container.
+  # Small requests: the jenkins quota is 2 CPU in all.
+  - name: python
+    image: python:3.14.10-slim-trixie
+    command:
+    - sleep
+    args:
+    - 99d
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {cpu: "1", memory: 2Gi}
+  - name: gitleaks
+    image: zricethezav/gitleaks:v8.30.1
+    command:
+    - sleep
+    args:
+    - 99d
+    resources:
+      requests: {cpu: 50m, memory: 64Mi}
+      limits: {cpu: 500m, memory: 256Mi}
+  - name: trivy
+    image: aquasec/trivy:0.74.0
+    command:
+    - sleep
+    args:
+    - 99d
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {cpu: "1", memory: 1Gi}
 """
         }
     }
@@ -59,6 +88,26 @@ spec:
     }
 
     stages {
+        // Every branch. Any finding fails the build; tools/lint.sh runs the same checks locally.
+        stage('Static Analysis') {
+            parallel {
+                stage('TypeScript, Markdown') {
+                    steps { container('node') { sh 'tools/lint.sh js' } }
+                }
+                stage('YAML, Dockerfile, shell, SAST') {
+                    steps { container('python') { sh 'tools/lint.sh py' } }
+                    post { always { archiveArtifacts artifacts: 'semgrep.sarif', allowEmptyArchive: true } }
+                }
+                stage('Secrets') {
+                    steps { container('gitleaks') { sh 'tools/lint.sh secrets' } }
+                }
+                stage('Dependencies, misconfig') {
+                    steps { container('trivy') { sh 'tools/lint.sh deps' } }
+                    post { always { archiveArtifacts artifacts: 'trivy-fs.sarif', allowEmptyArchive: true } }
+                }
+            }
+        }
+
         stage('Test') {
             environment {
                 OBJECTLE_TEST_DATABASE_URL = 'postgres://postgres:objectle-test@localhost:5432/postgres'
