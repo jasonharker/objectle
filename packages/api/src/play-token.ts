@@ -16,13 +16,15 @@ export function signPlayToken(progress: Progress, signingKey: string): string {
 /** The progress a Play Token records, or undefined if it is malformed or not signed with the signing key. */
 export function verifyPlayToken(token: unknown, signingKey: string): Progress | undefined {
   if (typeof token !== 'string') return undefined;
-  const [payload, signature, ...rest] = token.split('.');
-  if (signature === undefined || rest.length > 0) return undefined;
+  const parts = token.split('.');
+  if (parts.length !== 2) return undefined;
+  const [payload, signature] = parts;
   const expected = Buffer.from(sign(payload, signingKey));
   const actual = Buffer.from(signature);
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return undefined;
 
-  const progress = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+  // Signed with the signing key, so this server wrote it.
+  const progress = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as Progress;
   return { puzzleNumber: progress.puzzleNumber, guesses: progress.guesses };
 }
 

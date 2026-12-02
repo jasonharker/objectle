@@ -5,7 +5,7 @@ A Reveal Stage's assets must disclose nothing a later stage discloses (ADR-0001)
 ## The stages
 
 | Stage | Kind | Asset | Why it cannot be used to recover a later stage |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | surface | Image: a tight crop of the shaded, textured render, framed wholly inside the object's outline | No background pixel, so no outline (stage 2); only the framed patch of texture, not the rest (3, 5); no geometry (6) |
 | 2 | shape | Image: silhouette, one flat colour, no shading or interior detail | No shading, so no form (4); no colour or texture (3, 5); one view's outline, not the others (6) |
 | 3 | surface | Image: a wider textured crop; background and part of the outline may show | Only the framed region's texture and form, not the whole object (4, 5); no geometry (6) |

@@ -1,5 +1,5 @@
 import type { Object3D } from 'three';
-import type { GameResponse, WrongGuess } from '@objectle/shared';
+import { present, type GameResponse, type WrongGuess } from '@objectle/shared';
 import { creditItem } from './credit.ts';
 import { guessHeadingRow, guessRow, span } from './guess-row.ts';
 import { distributionRows } from './distribution.ts';
@@ -7,17 +7,17 @@ import { loadGuessVocabulary, outageMessage, startGame, submitGuess } from './ga
 import { dailyObjectModel, loadModel, modelMediaType } from './model-loader.ts';
 import { drawStage, hiddenDailyObject, scaleToLongestDimension } from './stage-view.ts';
 
-const puzzleNumber = document.querySelector('#puzzle-number')!;
-const revealStage = document.querySelector('#reveal-stage')!;
-const stage = document.querySelector('#stage')!;
-const message = document.querySelector('#message')!;
-const guessForm = document.querySelector<HTMLFormElement>('#guess-form')!;
-const guessInput = document.querySelector<HTMLInputElement>('#guess')!;
-const guessButton = guessForm.querySelector('button')!;
-const suggestions = document.querySelector('#guess-vocabulary')!;
-const guessList = document.querySelector('#guesses')!;
-const ghostView = document.querySelector<HTMLElement>('#ghosts')!;
-const endSection = document.querySelector<HTMLElement>('#end-of-game')!;
+const puzzleNumber = present(document.querySelector('#puzzle-number'), '#puzzle-number');
+const revealStage = present(document.querySelector('#reveal-stage'), '#reveal-stage');
+const stage = present(document.querySelector('#stage'), '#stage');
+const message = present(document.querySelector('#message'), '#message');
+const guessForm = present(document.querySelector<HTMLFormElement>('#guess-form'), '#guess-form');
+const guessInput = present(document.querySelector<HTMLInputElement>('#guess'), '#guess');
+const guessButton = present(guessForm.querySelector('button'), '#guess-form button');
+const suggestions = present(document.querySelector('#guess-vocabulary'), '#guess-vocabulary');
+const guessList = present(document.querySelector('#guesses'), '#guesses');
+const ghostView = present(document.querySelector<HTMLElement>('#ghosts'), '#ghosts');
+const endSection = present(document.querySelector<HTMLElement>('#end-of-game'), '#end-of-game');
 
 let names: string[] = [];
 let current: GameResponse | undefined;
@@ -43,7 +43,8 @@ async function drawGhosts(wrongGuesses: WrongGuess[], modelUrl: string | undefin
   if (ghostView.hidden) {
     disposeGhosts();
     disposeGhosts = () => {};
-    return ghostView.replaceChildren();
+    ghostView.replaceChildren();
+    return;
   }
   const [dailyObject, ...ghosts] = await Promise.all([
     modelUrl === undefined
@@ -87,7 +88,9 @@ async function drawRevealStage({ revealStage, stageAssets }: GameResponse) {
     }),
   );
   const disposers = [...models].map(([canvas, model]) => drawStage(canvas, model, [], { orbit: true }));
-  disposeStage = () => disposers.forEach((dispose) => dispose());
+  disposeStage = () => {
+    for (const dispose of disposers) dispose();
+  };
 }
 
 function render(game: GameResponse) {
@@ -102,7 +105,8 @@ function render(game: GameResponse) {
     ...game.guesses.map((name) => guessRow(name, game.wrongGuesses.find(({ guess }) => guess === name)?.feedback)),
   );
   const modelUrl = dailyObjectModel(game);
-  if (`${game.wrongGuesses.length} ${modelUrl}` !== drawnGhosts) drawGhosts(game.wrongGuesses, modelUrl).catch(showError);
+  if (`${game.wrongGuesses.length} ${modelUrl}` !== drawnGhosts)
+    drawGhosts(game.wrongGuesses, modelUrl).catch(showError);
   guessForm.hidden = game.result !== null;
   if (game.result === null) {
     message.textContent = rolledOver ? `A new Puzzle Number has started: #${game.puzzleNumber}.` : '';
@@ -118,26 +122,29 @@ function renderEndOfGame({ puzzleNumber, endOfGame, result }: GameResponse) {
   endSection.hidden = endOfGame === null;
   if (endOfGame === null) return;
   const { dailyObject, ghostCredits, distribution, beatPercentage } = endOfGame;
-  document.querySelector('#daily-object')!.textContent = `The Daily Object was: ${dailyObject.name}`;
-  document.querySelector('#beat-percentage')!.textContent =
+  present(document.querySelector('#daily-object'), '#daily-object').textContent =
+    `The Daily Object was: ${dailyObject.name}`;
+  present(document.querySelector('#beat-percentage'), '#beat-percentage').textContent =
     beatPercentage === null
       ? `You are the first to finish #${puzzleNumber}.`
       : `You beat ${Math.round(beatPercentage)}% of the other players who finished #${puzzleNumber}.`;
-  document.querySelector('#distribution')!.replaceChildren(
+  present(document.querySelector('#distribution'), '#distribution').replaceChildren(
     ...distributionRows(distribution, result).map(({ label, accessibleLabel, count, share, isPlayer }) => {
       const item = document.createElement('li');
       item.classList.toggle('is-player', isPlayer);
       // The visible label, bar and count repeat the hidden sentence, so screen readers skip them.
       const visible = [span('label', label), span('track', ''), span('count', String(count))];
-      if (isPlayer) visible[0]!.append(' ', span('you', 'you'));
-      visible[1]!.append(span('fill', ''));
-      visible[1]!.style.setProperty('--share', String(share));
+      if (isPlayer) visible[0].append(' ', span('you', 'you'));
+      visible[1].append(span('fill', ''));
+      visible[1].style.setProperty('--share', String(share));
       for (const element of visible) element.setAttribute('aria-hidden', 'true');
       item.append(span('visually-hidden', accessibleLabel), ...visible);
       return item;
     }),
   );
-  document.querySelector('#game-credits')!.replaceChildren(...[dailyObject, ...ghostCredits].map(creditItem));
+  present(document.querySelector('#game-credits'), '#game-credits').replaceChildren(
+    ...[dailyObject, ...ghostCredits].map(creditItem),
+  );
 }
 
 // render() writes plain status text without touching data-tone; the submit handler clears an error tone before it can.
@@ -151,8 +158,12 @@ function showError(error: unknown) {
   setMessage(error instanceof Error ? error.message : outageMessage, 'error');
 }
 
-guessForm.addEventListener('submit', async (event) => {
+guessForm.addEventListener('submit', (event) => {
   event.preventDefault();
+  void submitTypedGuess();
+});
+
+async function submitTypedGuess() {
   const typed = guessInput.value.trim().toLowerCase();
   const guess = names.find((name) => name.toLowerCase() === typed);
   if (!guess) {
@@ -178,7 +189,7 @@ guessForm.addEventListener('submit', async (event) => {
     guessButton.textContent = 'Guess';
     focused?.focus();
   }
-});
+}
 
 guessInput.addEventListener('input', () => {
   guessInput.removeAttribute('aria-invalid');

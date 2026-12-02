@@ -22,9 +22,9 @@ interface Run {
 
 function publish(...args: string[]): Promise<Run> {
   return new Promise((resolve) => {
-    execFile(process.execPath, [cli, ...args], (error, stdout, stderr) =>
-      resolve({ status: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout, stderr }),
-    );
+    execFile(process.execPath, [cli, ...args], (error, stdout, stderr) => {
+      resolve({ status: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout, stderr });
+    });
   });
 }
 
@@ -169,7 +169,9 @@ async function fakeRegistry(tag: string, image: FakeImage): Promise<{ host: stri
           size: layer.length,
         })),
       };
-  const blobs = new Map(layers.map((layer, i) => [digest(layer), i === layers.length - 1 ? (servedTopLayer ?? layer) : layer]));
+  const blobs = new Map(
+    layers.map((layer, i) => [digest(layer), i === layers.length - 1 ? (servedTopLayer ?? layer) : layer]),
+  );
   const server = createServer((request: IncomingMessage, response: ServerResponse) => {
     const url = request.url ?? '';
     if (url === `/v2/objectle-content/manifests/${tag}`) {
@@ -243,7 +245,10 @@ describe('fetch-bundle', () => {
     ['a top layer without bundle.json', { layers: [modelLayer] }, 't', 'has no bundle.json'],
     [
       'a top layer whose bytes are not its digest',
-      { layers: [gzipSync(tar({ 'bundle.json': deployedBundle }))], servedTopLayer: gzipSync(tar({ 'bundle.json': '{}' })) },
+      {
+        layers: [gzipSync(tar({ 'bundle.json': deployedBundle }))],
+        servedTopLayer: gzipSync(tar({ 'bundle.json': '{}' })),
+      },
       't',
       'does not match its digest',
     ],
@@ -292,12 +297,18 @@ async function bundleDir(count: number): Promise<string> {
     noun,
     revealStages: [1, 2, 3, 4, 5, 6].map((stage) => ({ assets: [`assets/${noun}-stage-${stage}.webp`] })),
   }));
-  const files = [...guessVocabulary.map(({ model }) => model), ...answerPool.flatMap(({ revealStages }) => revealStages.flatMap(({ assets }) => assets))];
+  const files = [
+    ...guessVocabulary.map(({ model }) => model),
+    ...answerPool.flatMap(({ revealStages }) => revealStages.flatMap(({ assets }) => assets)),
+  ];
   for (const file of files) {
     await mkdir(dirname(join(dir, file)), { recursive: true });
     await writeFile(join(dir, file), `bytes of ${file}`);
   }
-  await writeFile(join(dir, 'bundle.json'), JSON.stringify({ launchDate: '2027-03-01', guessVocabulary, answerPool, schedule: [] }));
+  await writeFile(
+    join(dir, 'bundle.json'),
+    JSON.stringify({ launchDate: '2027-03-01', guessVocabulary, answerPool, schedule: [] }),
+  );
   return dir;
 }
 
@@ -308,7 +319,9 @@ describe('image-context', () => {
     const run = await publish('image-context', bundle, context);
     expect(run.status).toBe(0);
 
-    const lines = (await readFile(join(context, 'Dockerfile'), 'utf8')).split('\n').filter((line) => /^[A-Z]/.test(line));
+    const lines = (await readFile(join(context, 'Dockerfile'), 'utf8'))
+      .split('\n')
+      .filter((line) => /^[A-Z]/.test(line));
     expect(lines[0]).toBe('FROM scratch');
     expect(lines.at(-1)).toBe('COPY bundle.json /bundle.json');
     const shards = lines.slice(1, -1);
@@ -321,7 +334,9 @@ describe('image-context', () => {
     const bundleFiles = (await tree(bundle)).filter((file) => file !== 'bundle.json');
     const sharded = files.filter((file) => file.startsWith('shards/'));
     expect(sharded.map((file) => file.slice('shards/x/'.length)).sort()).toEqual(bundleFiles);
-    expect(await readFile(join(context, 'bundle.json'), 'utf8')).toBe(await readFile(join(bundle, 'bundle.json'), 'utf8'));
+    expect(await readFile(join(context, 'bundle.json'), 'utf8')).toBe(
+      await readFile(join(bundle, 'bundle.json'), 'utf8'),
+    );
     for (const file of sharded) {
       expect(await readFile(join(context, file), 'utf8')).toBe(`bytes of ${file.slice('shards/x/'.length)}`);
     }
@@ -353,7 +368,9 @@ describe('image-context', () => {
     const context = join(await tempDir('context'), 'context');
     const run = await publish('image-context', bundle, context);
     expect(run.status).toBe(0);
-    const lines = (await readFile(join(context, 'Dockerfile'), 'utf8')).split('\n').filter((line) => /^[A-Z]/.test(line));
+    const lines = (await readFile(join(context, 'Dockerfile'), 'utf8'))
+      .split('\n')
+      .filter((line) => /^[A-Z]/.test(line));
     expect(lines).toEqual(['FROM scratch', 'COPY bundle.json /bundle.json']);
     expect(await tree(context)).toEqual(['Dockerfile', 'bundle.json']);
   });
@@ -438,7 +455,9 @@ describe('deploy', () => {
   });
 
   test('without --dry-run, rewrites the content image marker line in place and nothing else', async () => {
-    const file = await deploymentFile({ contentImage: 'registry.example:5000/objectle-content:pending # objectle-content-image' });
+    const file = await deploymentFile({
+      contentImage: 'registry.example:5000/objectle-content:pending # objectle-content-image',
+    });
     const before = await readFile(file, 'utf8');
     const run = await publish('deploy', '--now', '2027-02-01T12:00:00-08:00', file, image);
     expect(run.stderr).toBe('');
@@ -451,7 +470,9 @@ describe('deploy', () => {
   });
 
   test('without --dry-run, a refused first publish leaves the Deployment unchanged', async () => {
-    const file = await deploymentFile({ contentImage: 'registry.example:5000/objectle-content:pending # objectle-content-image' });
+    const file = await deploymentFile({
+      contentImage: 'registry.example:5000/objectle-content:pending # objectle-content-image',
+    });
     const before = await readFile(file, 'utf8');
     const run = await publish('deploy', '--now', '2027-03-01T00:01:00-08:00', file, image);
     expect(run.status).toBe(1);
@@ -504,7 +525,11 @@ describe('guard', () => {
     const run = await guard('2027-06-01T12:00:00-07:00', { 1: 'kettle', 50: null, 93: 'lamp', 94: 'kettle' });
     expect(run.status).toBe(1);
     expect(run.stdout).toBe('');
-    expect(run.stderr.match(/^Puzzle Number \d+/gm)).toEqual(['Puzzle Number 1', 'Puzzle Number 50', 'Puzzle Number 93']);
+    expect(run.stderr.match(/^Puzzle Number \d+/gm)).toEqual([
+      'Puzzle Number 1',
+      'Puzzle Number 50',
+      'Puzzle Number 93',
+    ]);
     expect(run.stderr).toContain('"kettle"');
     expect(run.stderr).toContain('not deploying');
   });
@@ -584,9 +609,20 @@ test('an unknown command is a usage error', async () => {
 async function fakeTagRegistry(
   tags: Record<string, string>,
   { deleteStatus = 202 }: { deleteStatus?: number } = {},
-): Promise<{ host: string; close: () => void; tags: () => string[]; requests: string[]; digestOf: (label: string) => string }> {
+): Promise<{
+  host: string;
+  close: () => void;
+  tags: () => string[];
+  requests: string[];
+  digestOf: (label: string) => string;
+}> {
   const manifestOf = (label: string) =>
-    JSON.stringify({ schemaVersion: 2, mediaType: dockerManifest, config: { digest: digest(Buffer.from(label)) }, layers: [] });
+    JSON.stringify({
+      schemaVersion: 2,
+      mediaType: dockerManifest,
+      config: { digest: digest(Buffer.from(label)) },
+      layers: [],
+    });
   const digestOf = (label: string) => digest(Buffer.from(manifestOf(label)));
   const held = new Map(Object.entries(tags));
   const requests: string[] = [];
@@ -637,14 +673,23 @@ describe('retain', () => {
       const run = await publish('retain', `${registry.host}/objectle-content:1a2b3c4d-9`);
       expect(run.stderr).toBe('');
       expect(run.status).toBe(0);
-      expect(registry.tags()).toEqual(['1a2b3c4d-4', '1a2b3c4d-5', '1a2b3c4d-6', '1a2b3c4d-7', '1a2b3c4d-8', '1a2b3c4d-9']);
+      expect(registry.tags()).toEqual([
+        '1a2b3c4d-4',
+        '1a2b3c4d-5',
+        '1a2b3c4d-6',
+        '1a2b3c4d-7',
+        '1a2b3c4d-8',
+        '1a2b3c4d-9',
+      ]);
       expect(run.stdout).toContain('deleted objectle-content:1a2b3c4d-1');
       expect(run.stdout).toContain('deleted objectle-content:1a2b3c4d-3');
       // Every request stays inside the content image repository, and each delete names a digest.
       expect(registry.requests.every((request) => / \/v2\/objectle-content\//.test(request))).toBe(true);
       const deletes = registry.requests.filter((request) => request.startsWith('DELETE '));
       expect(deletes.sort()).toEqual(
-        ['image 1', 'image 2', 'image 3'].map((label) => `DELETE /v2/objectle-content/manifests/${registry.digestOf(label)}`).sort(),
+        ['image 1', 'image 2', 'image 3']
+          .map((label) => `DELETE /v2/objectle-content/manifests/${registry.digestOf(label)}`)
+          .sort(),
       );
     } finally {
       registry.close();
@@ -681,7 +726,17 @@ describe('retain', () => {
       expect(run.stdout).toContain('keep objectle-content:1a2b3c4d-2 (the same image as a kept tag)');
       // Images 9, 8, 5 (tags 7, 6, 5), 4 and 3 are the five before the deployed image 10 (tags 10 and 2); image 1 goes.
       expect(registry.tags()).toEqual(
-        ['1a2b3c4d-10', '1a2b3c4d-2', '1a2b3c4d-3', '1a2b3c4d-4', '1a2b3c4d-5', '1a2b3c4d-6', '1a2b3c4d-7', '1a2b3c4d-8', '1a2b3c4d-9'].sort(),
+        [
+          '1a2b3c4d-10',
+          '1a2b3c4d-2',
+          '1a2b3c4d-3',
+          '1a2b3c4d-4',
+          '1a2b3c4d-5',
+          '1a2b3c4d-6',
+          '1a2b3c4d-7',
+          '1a2b3c4d-8',
+          '1a2b3c4d-9',
+        ].sort(),
       );
     } finally {
       registry.close();
@@ -695,7 +750,19 @@ describe('retain', () => {
       expect(run.status).toBe(0);
       // Image 1 stays because `latest` points to it.
       expect(registry.tags()).toEqual(
-        ['1a2b3c4d-1', '1a2b3c4d-2', '1a2b3c4d-3', '1a2b3c4d-4', '1a2b3c4d-5', '1a2b3c4d-6', '1a2b3c4d-7', '1a2b3c4d-8', '1a2b3c4d-9', 'hand-pushed', 'latest'].sort(),
+        [
+          '1a2b3c4d-1',
+          '1a2b3c4d-2',
+          '1a2b3c4d-3',
+          '1a2b3c4d-4',
+          '1a2b3c4d-5',
+          '1a2b3c4d-6',
+          '1a2b3c4d-7',
+          '1a2b3c4d-8',
+          '1a2b3c4d-9',
+          'hand-pushed',
+          'latest',
+        ].sort(),
       );
       expect(run.stdout).toContain('keep objectle-content:1a2b3c4d-9 (newer than the deployed image)');
       expect(run.stdout).toContain('keep objectle-content:latest (not a publish tag)');

@@ -43,5 +43,7 @@ export function isStageCamera(value: unknown): value is StageCamera {
 export function isTextMark(value: unknown): value is TextMark {
   if (typeof value !== 'object' || value === null) return false;
   const { material, uv } = value as Record<string, unknown>;
-  return Number.isInteger(material) && (material as number) >= 0 && isNumbers(uv, 4) && uv[0] <= uv[2] && uv[1] <= uv[3];
+  return (
+    Number.isInteger(material) && (material as number) >= 0 && isNumbers(uv, 4) && uv[0] <= uv[2] && uv[1] <= uv[3]
+  );
 }

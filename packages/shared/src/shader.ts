@@ -10,7 +10,6 @@ import {
   type Mesh,
   type MeshStandardMaterial,
   type Object3D,
-  type Texture,
 } from 'three';
 import { palette } from './render-fingerprint.ts';
 
@@ -175,7 +174,7 @@ function normalizationMaterial(source: Material): ShaderMaterial {
     defines: map ? { USE_BASE_MAP: '' } : {},
     uniforms: {
       baseColor: { value: color ? color.clone() : new Color(1, 1, 1) },
-      map: { value: (map ?? null) as Texture | null },
+      map: { value: map ?? null },
       palette: { value: paletteTexture() },
     },
     vertexShader,
@@ -183,11 +182,15 @@ function normalizationMaterial(source: Material): ShaderMaterial {
   });
 }
 
+/** Whether `node` is a mesh, by three's own flag rather than `instanceof`, which two copies of three would defeat. */
+export function isMesh(node: Object3D): node is Mesh {
+  return 'isMesh' in node && node.isMesh === true;
+}
+
 /** Draw every mesh under `root` through the normalization shader, in place. */
 export function normalizeModel<T extends Object3D>(root: T): T {
-  root.traverse((node) => {
-    const mesh = node as Mesh;
-    if (!mesh.isMesh) return;
+  root.traverse((mesh) => {
+    if (!isMesh(mesh)) return;
     mesh.material = Array.isArray(mesh.material)
       ? mesh.material.map(normalizationMaterial)
       : normalizationMaterial(mesh.material);

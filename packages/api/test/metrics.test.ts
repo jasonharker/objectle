@@ -11,7 +11,7 @@ const gauge = /^objectle_schedule_remaining_puzzle_numbers (-?\d+)$/m;
 /** The fixture bundle with a Schedule through Puzzle Number 10. */
 async function tenDaySchedule(): Promise<string> {
   const dir = await copyFixture();
-  const bundle: ContentBundle = JSON.parse(await readFile(join(dir, 'bundle.json'), 'utf8'));
+  const bundle = JSON.parse(await readFile(join(dir, 'bundle.json'), 'utf8')) as ContentBundle;
   bundle.schedule = Array.from({ length: 10 }, (_, i) => ({
     puzzleNumber: i + 1,
     noun: i % 2 === 0 ? 'teapot' : 'pinecone',
@@ -53,7 +53,7 @@ test('is zero on the last scheduled Puzzle Number and negative once the Schedule
 
 test('counts only the unbroken run of scheduled Puzzle Numbers past the active one, not a later Pin past a hole', async () => {
   const dir = await copyFixture();
-  const bundle: ContentBundle = JSON.parse(await readFile(join(dir, 'bundle.json'), 'utf8'));
+  const bundle = JSON.parse(await readFile(join(dir, 'bundle.json'), 'utf8')) as ContentBundle;
   bundle.schedule = [...Array.from({ length: 30 }, (_, i) => i + 1), 95].map((puzzleNumber) => ({
     puzzleNumber,
     noun: puzzleNumber % 2 === 0 ? 'pinecone' : 'teapot',

@@ -22,6 +22,7 @@ const app = buildApp({
 const metrics = buildMetricsApp({ clock, launchDate: config.launchDate, content });
 
 app.addHook('onClose', () => resultCounters.close());
-for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => void Promise.all([app.close(), metrics.close()]));
+for (const signal of ['SIGINT', 'SIGTERM'])
+  process.once(signal, () => void Promise.all([app.close(), metrics.close()]));
 await metrics.listen({ host: '0.0.0.0', port: config.metricsPort });
 await app.listen({ host: '0.0.0.0', port: config.port });

@@ -19,6 +19,11 @@ const prepareCli = fileURLToPath(new URL('../src/prepare-cli.ts', import.meta.ur
 const buildCli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 
 // Curation input is JSON written by hand, so tests edit it as loose objects.
+/* eslint-disable
+  @typescript-eslint/no-explicit-any,
+  @typescript-eslint/no-unsafe-argument,
+  @typescript-eslint/no-unsafe-assignment
+  -- they break it field by field on purpose, which a type would forbid */
 type Json = any;
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
@@ -84,11 +89,7 @@ function addBox(doc: Document, min: number[], max: number[], material: Material)
     [1, 3, 7, 5],
   ];
   const buffer = doc.getRoot().listBuffers()[0] ?? doc.createBuffer();
-  const position = doc
-    .createAccessor()
-    .setType('VEC3')
-    .setArray(new Float32Array(corners.flat()))
-    .setBuffer(buffer);
+  const position = doc.createAccessor().setType('VEC3').setArray(new Float32Array(corners.flat())).setBuffer(buffer);
   const colour = doc
     .createAccessor()
     .setType('VEC4')
@@ -168,7 +169,10 @@ function denseSphere(): Document {
   }
   const primitive = doc
     .createPrimitive()
-    .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(positions)).setBuffer(buffer))
+    .setAttribute(
+      'POSITION',
+      doc.createAccessor().setType('VEC3').setArray(new Float32Array(positions)).setBuffer(buffer),
+    )
     .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(indices)).setBuffer(buffer))
     .setMaterial(doc.createMaterial('peel'));
   doc.createScene().addChild(doc.createNode('ball').setMesh(doc.createMesh().addPrimitive(primitive)));
@@ -211,7 +215,10 @@ const triangles = (doc: Document) =>
     .getRoot()
     .listMeshes()
     .flatMap((mesh) => mesh.listPrimitives())
-    .reduce((sum, primitive) => sum + (primitive.getIndices() ?? primitive.getAttribute('POSITION')!).getCount() / 3, 0);
+    .reduce(
+      (sum, primitive) => sum + (primitive.getIndices() ?? primitive.getAttribute('POSITION')!).getCount() / 3,
+      0,
+    );
 
 // One at a time: each test prepares a model and some run the curation build, so
 // run concurrently on a one-CPU CI agent they share each test's timeout and pass it.
@@ -222,10 +229,7 @@ describe('A prepared model', () => {
     expect(result.status, result.stderr).toBe(0);
 
     const bytes = await readFile(join(dir, 'models/teapot.glb'));
-    const model = await loadModel(
-      (async () => new Response(bytes)) as unknown as typeof fetch,
-      '/models/teapot.glb',
-    );
+    const model = await loadModel(() => Promise.resolve(new Response(bytes)), '/models/teapot.glb');
     const bounds = new Box3().setFromObject(model);
     const size = bounds.getSize(new Vector3());
     // Scaled uniformly so the longest dimension is the Size: the source's
@@ -337,8 +341,10 @@ describe('Asset preparation refuses', () => {
 
   test.each(['author', 'source', 'license'])('a noun whose Credit has no %s', async (field) => {
     const { credit } = teapot();
-    delete credit[field];
-    expect(await refused([teapot({ credit })])).toContain(`Guess Vocabulary noun "teapot" has a Credit with no ${field}`);
+    Reflect.deleteProperty(credit, field);
+    expect(await refused([teapot({ credit })])).toContain(
+      `Guess Vocabulary noun "teapot" has a Credit with no ${field}`,
+    );
   });
 
   test('a noun that is not in the Guess Vocabulary', async () => {

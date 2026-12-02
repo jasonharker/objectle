@@ -13,7 +13,7 @@ const day1 = '2027-03-01T20:00:00Z';
 const day2 = '2027-03-02T20:00:00Z';
 
 async function fixtureBundle(): Promise<ContentBundle> {
-  return JSON.parse(await readFile(join(fixtureDir, 'bundle.json'), 'utf8'));
+  return JSON.parse(await readFile(join(fixtureDir, 'bundle.json'), 'utf8')) as ContentBundle;
 }
 
 async function newGame(now: string, contentDir?: string) {
@@ -30,11 +30,31 @@ async function feedbackFor(now: string, guess: string, contentDir?: string): Pro
 describe('Feedback', () => {
   test.each<[string, string, Feedback]>([
     [day1, 'wooden spoon', { category: 'match', size: 'similar', naturalOrMade: 'match', primaryMaterial: 'no match' }],
-    [day1, 'pinecone', { category: 'no match', size: 'bigger', naturalOrMade: 'no match', primaryMaterial: 'no match' }],
-    [day1, 'claw hammer', { category: 'no match', size: 'smaller', naturalOrMade: 'match', primaryMaterial: 'no match' }],
-    [day2, 'wooden spoon', { category: 'no match', size: 'smaller', naturalOrMade: 'no match', primaryMaterial: 'match' }],
-    [day2, 'rubber duck', { category: 'no match', size: 'similar', naturalOrMade: 'no match', primaryMaterial: 'no match' }],
-    [day2, 'tennis ball', { category: 'no match', size: 'bigger', naturalOrMade: 'no match', primaryMaterial: 'no match' }],
+    [
+      day1,
+      'pinecone',
+      { category: 'no match', size: 'bigger', naturalOrMade: 'no match', primaryMaterial: 'no match' },
+    ],
+    [
+      day1,
+      'claw hammer',
+      { category: 'no match', size: 'smaller', naturalOrMade: 'match', primaryMaterial: 'no match' },
+    ],
+    [
+      day2,
+      'wooden spoon',
+      { category: 'no match', size: 'smaller', naturalOrMade: 'no match', primaryMaterial: 'match' },
+    ],
+    [
+      day2,
+      'rubber duck',
+      { category: 'no match', size: 'similar', naturalOrMade: 'no match', primaryMaterial: 'no match' },
+    ],
+    [
+      day2,
+      'tennis ball',
+      { category: 'no match', size: 'bigger', naturalOrMade: 'no match', primaryMaterial: 'no match' },
+    ],
   ])('on %s, a Guess of %s reads %o', async (now, guess, expected) => {
     expect(await feedbackFor(now, guess)).toEqual(expected);
   });
@@ -54,7 +74,7 @@ describe('Feedback', () => {
 
     async function boundaryFixture(): Promise<string> {
       const dir = await copyFixture();
-      const bundle: ContentBundle = JSON.parse(await readFile(join(dir, 'bundle.json'), 'utf8'));
+      const bundle = JSON.parse(await readFile(join(dir, 'bundle.json'), 'utf8')) as ContentBundle;
       const template = bundle.guessVocabulary.find(({ name }) => name === 'rubber duck')!;
       for (const [n, [name, size]] of Object.entries(boundaryNouns).entries()) {
         const model = `models/boundary-${n}.glb`;

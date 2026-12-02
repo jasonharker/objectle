@@ -12,12 +12,60 @@ function faces(): Face[] {
   const [x, y, z] = [caddy.width / 2, caddy.height / 2, caddy.depth / 2];
   return [
     // +Z, the label: corners from top-left, counter-clockwise seen from outside.
-    { normal: [0, 0, 1], corners: [[-x, y, z], [-x, -y, z], [x, -y, z], [x, y, z]] },
-    { normal: [0, 0, -1], corners: [[x, y, -z], [x, -y, -z], [-x, -y, -z], [-x, y, -z]] },
-    { normal: [1, 0, 0], corners: [[x, y, z], [x, -y, z], [x, -y, -z], [x, y, -z]] },
-    { normal: [-1, 0, 0], corners: [[-x, y, -z], [-x, -y, -z], [-x, -y, z], [-x, y, z]] },
-    { normal: [0, 1, 0], corners: [[-x, y, -z], [-x, y, z], [x, y, z], [x, y, -z]] },
-    { normal: [0, -1, 0], corners: [[-x, -y, z], [-x, -y, -z], [x, -y, -z], [x, -y, z]] },
+    {
+      normal: [0, 0, 1],
+      corners: [
+        [-x, y, z],
+        [-x, -y, z],
+        [x, -y, z],
+        [x, y, z],
+      ],
+    },
+    {
+      normal: [0, 0, -1],
+      corners: [
+        [x, y, -z],
+        [x, -y, -z],
+        [-x, -y, -z],
+        [-x, y, -z],
+      ],
+    },
+    {
+      normal: [1, 0, 0],
+      corners: [
+        [x, y, z],
+        [x, -y, z],
+        [x, -y, -z],
+        [x, y, -z],
+      ],
+    },
+    {
+      normal: [-1, 0, 0],
+      corners: [
+        [-x, y, -z],
+        [-x, -y, -z],
+        [-x, -y, z],
+        [-x, y, z],
+      ],
+    },
+    {
+      normal: [0, 1, 0],
+      corners: [
+        [-x, y, -z],
+        [-x, y, z],
+        [x, y, z],
+        [x, y, -z],
+      ],
+    },
+    {
+      normal: [0, -1, 0],
+      corners: [
+        [-x, -y, z],
+        [-x, -y, -z],
+        [x, -y, -z],
+        [x, -y, z],
+      ],
+    },
   ];
 }
 
@@ -89,5 +137,11 @@ export function caddyModel(colour: [number, number, number] = [0.55, 0.25, 0.15]
     bytes.writeUInt32LE(type, 4);
     return bytes;
   };
-  return Buffer.concat([header, chunkHeader(jsonChunk.length, 0x4e4f534a), jsonChunk, chunkHeader(bin.length, 0x004e4942), bin]);
+  return Buffer.concat([
+    header,
+    chunkHeader(jsonChunk.length, 0x4e4f534a),
+    jsonChunk,
+    chunkHeader(bin.length, 0x004e4942),
+    bin,
+  ]);
 }

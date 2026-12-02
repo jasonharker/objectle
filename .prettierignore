@@ -1,0 +1,3 @@
+# Content bundles are data the API and tests read as built; never reformat them.
+content/
+pnpm-lock.yaml

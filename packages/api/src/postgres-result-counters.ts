@@ -31,11 +31,15 @@ function toDistribution(rows: CountRow[]): Distribution {
 }
 
 /** Result counters in Postgres, shared by every replica; creates its table if it is missing. */
-export async function postgresResultCounters(connectionString: string): Promise<ResultCounters & { close(): Promise<void> }> {
+export async function postgresResultCounters(
+  connectionString: string,
+): Promise<ResultCounters & { close(): Promise<void> }> {
   const pool = new pg.Pool({ connectionString });
   // An idle connection dropped by the server would otherwise crash the API;
   // the next query reconnects, and a request that fails meanwhile gets a 500.
-  pool.on('error', (error) => console.error('Result counters: idle Postgres connection failed:', error.message));
+  pool.on('error', (error) => {
+    console.error('Result counters: idle Postgres connection failed:', error.message);
+  });
   try {
     await pool.query(createTable);
   } catch (error) {

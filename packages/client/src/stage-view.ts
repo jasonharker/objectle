@@ -12,6 +12,7 @@ import {
   type Object3D,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { present } from '@objectle/shared';
 import { normalizeModel } from '@objectle/shared/shader';
 
 let swatch: CanvasRenderingContext2D | undefined;
@@ -22,7 +23,12 @@ let swatch: CanvasRenderingContext2D | undefined;
  * CSS may hold the token as hex or lab() rather than as written.
  */
 function tokenColour(name: string): number {
-  swatch ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })!;
+  swatch ??= present(
+    Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', {
+      willReadFrequently: true,
+    }),
+    'a 2D canvas context',
+  );
   swatch.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name);
   swatch.fillRect(0, 0, 1, 1);
   const [r, g, b] = swatch.getImageData(0, 0, 1, 1).data;
@@ -53,7 +59,11 @@ export function hiddenDailyObject(color = tokenColour('--color-hidden-object')):
  * with `orbit`, the camera `model` carries, if any, else one framing the
  * whole scene.
  */
-export function stageCamera(scene: Object3D, model: Object3D, orbit: boolean): { camera: PerspectiveCamera; target: Vector3 } {
+export function stageCamera(
+  scene: Object3D,
+  model: Object3D,
+  orbit: boolean,
+): { camera: PerspectiveCamera; target: Vector3 } {
   const bounds = new Box3().setFromObject(scene).getBoundingSphere(new Sphere());
   const camera = new PerspectiveCamera(30, 1, 0.01, 100);
   const distance = bounds.radius / Math.sin((camera.fov * Math.PI) / 360);

@@ -1,6 +1,8 @@
 // Pacific calendar days, which Puzzle Numbers count: the scoring API, the
 // curation build and the publish commands all read dates through here.
 
+import { present } from './index.ts';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A YYYY-MM-DD date that exists, as a count of days since 1970-01-01; undefined if it is not one. */
@@ -27,7 +29,11 @@ const pacificDate = new Intl.DateTimeFormat('en-US', {
 /** The Pacific date at an instant, YYYY-MM-DD: the day turns over at midnight Pacific. */
 export function pacificDateAt(now: Date): string {
   const parts = pacificDate.formatToParts(now);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)!.value;
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    present(
+      parts.find((p) => p.type === type),
+      `the ${type}`,
+    ).value;
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
@@ -36,5 +42,6 @@ export function pacificDateAt(now: Date): string {
  * Pacific date), turning over at midnight Pacific whatever the DST offset.
  */
 export function puzzleNumberAt(now: Date, launchDate: string): number {
-  return dayOf(pacificDateAt(now))! - dayOf(launchDate)! + 1;
+  const launchDay = present(dayOf(launchDate), `Launch Date ${launchDate} as a date`);
+  return present(dayOf(pacificDateAt(now)), 'the Pacific date') - launchDay + 1;
 }

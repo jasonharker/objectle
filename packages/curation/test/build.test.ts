@@ -13,6 +13,14 @@ import { renderCodeVersion, renderSettings, stageFingerprints } from '@objectle/
 const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 
 // Curation input is JSON written by hand, so tests edit it as loose objects.
+/* eslint-disable
+  @typescript-eslint/no-explicit-any,
+  @typescript-eslint/no-unsafe-argument,
+  @typescript-eslint/no-unsafe-assignment,
+  @typescript-eslint/no-unsafe-call,
+  @typescript-eslint/no-unsafe-member-access,
+  @typescript-eslint/no-unsafe-return
+  -- they break it field by field on purpose, which a type would forbid */
 type Json = any;
 
 interface ContentInput {
@@ -140,7 +148,11 @@ async function contentDir(
     const stages: Json[] = entry.revealStages;
     stages.slice(0, 5).forEach((stage, index) => (stage.stageCamera = stageCamera(index + 1)));
     const model = fileBytes(find(content, entry.noun).model);
-    const fingerprints = await stageFingerprints(model, stages.map((stage) => stage.stageCamera), renderedWith);
+    const fingerprints = await stageFingerprints(
+      model,
+      stages.map((stage) => stage.stageCamera),
+      renderedWith,
+    );
     stages.forEach((stage, index) => (stage.fingerprint = fingerprints[index]));
   }
   edit(content);
@@ -215,7 +227,7 @@ async function curate(
 }
 
 async function readBundle(bundleDir: string): Promise<ContentBundle> {
-  return JSON.parse(await readFile(join(bundleDir, 'bundle.json'), 'utf8'));
+  return JSON.parse(await readFile(join(bundleDir, 'bundle.json'), 'utf8')) as ContentBundle;
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -340,7 +352,9 @@ describe.concurrent('A valid content directory', () => {
 
   test('without a content and a bundle directory, prints its usage', async () => {
     const run = await new Promise<{ status: number; stderr: string }>((resolve) => {
-      execFile(process.execPath, [cli], (error, _stdout, stderr) => resolve({ status: Number(error?.code ?? 0), stderr }));
+      execFile(process.execPath, [cli], (error, _stdout, stderr) => {
+        resolve({ status: Number(error?.code ?? 0), stderr });
+      });
     });
     expect(run.status).toBe(2);
     expect(run.stderr).toMatch(/usage/i);
@@ -366,7 +380,7 @@ describe.concurrent('A Guess Vocabulary noun', () => {
     ['naturalOrMade', 'natural vs. made'],
     ['primaryMaterial', 'Primary Material'],
   ])('without the %s Attribute fails, naming the noun and the Attribute', async (field, attribute) => {
-    expect(await problems((content) => delete find(content, 'teapot')[field])).toContain(
+    expect(await problems((content) => Reflect.deleteProperty(find(content, 'teapot'), field))).toContain(
       `"teapot" has no ${attribute}`,
     );
   });
@@ -398,7 +412,7 @@ describe.concurrent('A Guess Vocabulary noun', () => {
   });
 
   test.each(['author', 'source', 'license'])('with a Credit missing its %s fails, naming the noun', async (field) => {
-    expect(await problems((content) => delete find(content, 'pinecone').credit[field])).toContain(
+    expect(await problems((content) => Reflect.deleteProperty(find(content, 'pinecone').credit, field))).toContain(
       `"pinecone" has a Credit with no ${field}`,
     );
   });
@@ -524,7 +538,9 @@ describe.concurrent('A Reveal Stage asset (ADR-0006)', () => {
     await writeFile(join(dir, 'assets/teapot-stage-6.glb'), await readFile(join(dir, 'models/wooden-spoon.glb')));
     const run = await curate(dir);
     expect(run.status).toBe(1);
-    expect(run.stderr).toMatch(/"teapot" Reveal Stage 6 .*teapot-stage-6\.glb, whose bytes .* models\/wooden-spoon\.glb/);
+    expect(run.stderr).toMatch(
+      /"teapot" Reveal Stage 6 .*teapot-stage-6\.glb, whose bytes .* models\/wooden-spoon\.glb/,
+    );
   });
 });
 
@@ -584,9 +600,13 @@ describe('A Reveal Stage’s render fingerprint (ADR-0006)', () => {
   });
 
   test('names everything that changed since', async () => {
-    const dir = await contentDir((content) => (findAnswer(content, 'teapot').revealStages[0].stageCamera.fov = 20), [], {
-      renderCode: renderCodeVersion - 1,
-    });
+    const dir = await contentDir(
+      (content) => (findAnswer(content, 'teapot').revealStages[0].stageCamera.fov = 20),
+      [],
+      {
+        renderCode: renderCodeVersion - 1,
+      },
+    );
     await writeFile(join(dir, 'models/teapot.glb'), fileBytes('models/re-prepared-teapot.glb'));
     const run = await curate(dir);
     expect(run.stderr).toMatch(
@@ -597,7 +617,9 @@ describe('A Reveal Stage’s render fingerprint (ADR-0006)', () => {
   test('that is missing fails that stage alone, telling the curator to render it', async () => {
     const stderr = await problems((content) => delete findAnswer(content, 'teapot').revealStages[2].fingerprint);
     expect(staleStages(stderr)).toEqual(['teapot 3']);
-    expect(stderr).toMatch(/"teapot" Reveal Stage 3 has no render fingerprint; render it with the stage-authoring tool/);
+    expect(stderr).toMatch(
+      /"teapot" Reveal Stage 3 has no render fingerprint; render it with the stage-authoring tool/,
+    );
   });
 });
 
@@ -642,9 +664,9 @@ describe.concurrent('The previous bundle (ADR-0008)', () => {
           ? await curate(dir, { bundleDir, previousBundle: 'none' })
           : await new Promise<Run>((resolve) => {
               const args = ['--launch-date', launchDate, '--previous-bundle', published(dir), '--first-publish'];
-              execFile(process.execPath, [cli, ...args, dir, bundleDir], (error, stdout, stderr) =>
-                resolve({ status: Number(error?.code ?? 0), stdout, stderr, bundleDir }),
-              );
+              execFile(process.execPath, [cli, ...args, dir, bundleDir], (error, stdout, stderr) => {
+                resolve({ status: Number(error?.code ?? 0), stdout, stderr, bundleDir });
+              });
             });
       expect(run.status).toBe(2);
       expect(run.stderr).toMatch(/usage/i);
@@ -684,7 +706,10 @@ describe.concurrent('The previous bundle (ADR-0008)', () => {
     ['no Launch Date', undefined],
   ])('built for %s fails, naming both dates, rather than starting from an empty Schedule', async (_, built) => {
     const dir = await contentDir();
-    await writeFile(join(published(dir), 'bundle.json'), JSON.stringify({ launchDate: built, schedule: validContent().schedule }));
+    await writeFile(
+      join(published(dir), 'bundle.json'),
+      JSON.stringify({ launchDate: built, schedule: validContent().schedule }),
+    );
     const run = await curate(dir);
     expect(run.status).toBe(1);
     expect(run.stderr).toContain(`is built for Launch Date ${built}, not ${launchDate}`);
@@ -694,10 +719,10 @@ describe.concurrent('The previous bundle (ADR-0008)', () => {
 
 describe('The previously published Schedule', () => {
   test('is listed from the active Puzzle Number on, with dates and Pins, once extended', async () => {
-    const dir = await contentDir((content) => content.pins.push({ date: dateOf(40), noun: 'teacup' }), [
-      ...plenty,
-      ['teacup', 'hard'],
-    ]);
+    const dir = await contentDir(
+      (content) => content.pins.push({ date: dateOf(40), noun: 'teacup' }),
+      [...plenty, ['teacup', 'hard']],
+    );
     await publish(await curate(dir), dir);
     const run = await curate(dir, { now: during(5) });
     expect(run.status, run.stderr).toBe(0);
@@ -763,9 +788,9 @@ describe('The previously published Schedule', () => {
   });
 
   test.each([0, 1.5, '3'])('with Puzzle Number %j fails', async (puzzleNumber) => {
-    expect(
-      await problems((content) => content.schedule.push({ puzzleNumber, noun: 'teapot', pinned: false })),
-    ).toMatch(/Schedule entry 3 has Puzzle Number/);
+    expect(await problems((content) => content.schedule.push({ puzzleNumber, noun: 'teapot', pinned: false }))).toMatch(
+      /Schedule entry 3 has Puzzle Number/,
+    );
   });
 
   test('keeps every assignment a later build has no reason to change, and extends it to the Planning Horizon', async () => {
@@ -784,7 +809,10 @@ describe('The previously published Schedule', () => {
     const removed = scheduledOn(first, 20)!.noun;
     const pinned = scheduledOn(first, 30)!.noun;
     const answerPool: Json[] = JSON.parse(await readFile(join(dir, 'answer-pool.json'), 'utf8'));
-    await writeFile(join(dir, 'answer-pool.json'), JSON.stringify(answerPool.filter((entry) => entry.noun !== removed)));
+    await writeFile(
+      join(dir, 'answer-pool.json'),
+      JSON.stringify(answerPool.filter((entry) => entry.noun !== removed)),
+    );
     await writeFile(join(dir, 'pins.json'), JSON.stringify([{ date: dateOf(60), noun: pinned }]));
 
     const run = await curate(dir, { now: during(3) });
@@ -802,7 +830,9 @@ describe('The previously published Schedule', () => {
   });
 
   test('refills a future day whose Pin was removed', async () => {
-    const run = await curate(await contentDir((content) => (content.schedule[1].pinned = true), [['teacup', 'medium']]));
+    const run = await curate(
+      await contentDir((content) => (content.schedule[1].pinned = true), [['teacup', 'medium']]),
+    );
     expect(run.status, run.stderr).toBe(0);
     expect(scheduledOn((await readBundle(run.bundleDir)).schedule, 2)!.pinned).toBe(false);
   });
@@ -859,7 +889,9 @@ describe('A Pin', () => {
     );
     expect(run.status, run.stderr).toBe(0);
     const schedule = (await readBundle(run.bundleDir)).schedule;
-    expect(schedule.filter(({ noun }) => noun === 'teacup')).toEqual([{ puzzleNumber: 30, noun: 'teacup', pinned: true }]);
+    expect(schedule.filter(({ noun }) => noun === 'teacup')).toEqual([
+      { puzzleNumber: 30, noun: 'teacup', pinned: true },
+    ]);
     expect(schedule.map(({ noun }) => noun)).toEqual(expect.arrayContaining(['saucer', 'milk jug']));
   });
 
@@ -936,22 +968,27 @@ describe('A Pin', () => {
   test.each([
     ['kept', true],
     ['deleted', false],
-  ])('honoured on a past date and then %s keeps its object out of generated days within the Repeat Gap', async (_, kept) => {
-    const run = await curate(
-      await contentDir(
-        (content) => {
-          content.schedule[1] = { puzzleNumber: 2, noun: 'teacup', pinned: true };
-          if (kept) content.pins.push({ date: dateOf(2), noun: 'teacup' });
-        },
-        [['teacup', 'medium']],
-      ),
-      { now: during(3) },
-    );
-    expect(run.status, run.stderr).toBe(0);
-    const schedule = (await readBundle(run.bundleDir)).schedule;
-    expect(schedule.filter(({ noun }) => noun === 'teacup')).toEqual([{ puzzleNumber: 2, noun: 'teacup', pinned: true }]);
-    expect(scheduledOn(schedule, 3)!.noun).toBe('pinecone');
-  });
+  ])(
+    'honoured on a past date and then %s keeps its object out of generated days within the Repeat Gap',
+    async (_, kept) => {
+      const run = await curate(
+        await contentDir(
+          (content) => {
+            content.schedule[1] = { puzzleNumber: 2, noun: 'teacup', pinned: true };
+            if (kept) content.pins.push({ date: dateOf(2), noun: 'teacup' });
+          },
+          [['teacup', 'medium']],
+        ),
+        { now: during(3) },
+      );
+      expect(run.status, run.stderr).toBe(0);
+      const schedule = (await readBundle(run.bundleDir)).schedule;
+      expect(schedule.filter(({ noun }) => noun === 'teacup')).toEqual([
+        { puzzleNumber: 2, noun: 'teacup', pinned: true },
+      ]);
+      expect(scheduledOn(schedule, 3)!.noun).toBe('pinecone');
+    },
+  );
 
   test('before the Launch Date fails, naming the date', async () => {
     expect(
@@ -1044,7 +1081,9 @@ describe('Schedule generation', () => {
       content.schedule = [{ puzzleNumber: 100, noun: 'teapot', pinned: false }];
     });
     const [early, due] = await Promise.all([curate(dir, { now: during(464) }), curate(dir, { now: during(465) })]);
-    expect((await readBundle(early.bundleDir)).schedule).toEqual([{ puzzleNumber: 100, noun: 'teapot', pinned: false }]);
+    expect((await readBundle(early.bundleDir)).schedule).toEqual([
+      { puzzleNumber: 100, noun: 'teapot', pinned: false },
+    ]);
     expect(scheduledOn((await readBundle(due.bundleDir)).schedule, 465)).toEqual({
       puzzleNumber: 465,
       noun: 'teapot',
@@ -1086,23 +1125,30 @@ describe('Schedule generation', () => {
     ['easy', 8, ['medium', 'hard']],
     ['hard', 5, ['medium', 'easy']],
     ['medium', 3, ['easy', 'hard']],
-  ])('on a day aiming for %s with none eligible, falls back in order and reports it', async (aim, puzzleNumber, fallbacks) => {
-    const run = await curate(
-      await contentDir(
-        () => {},
-        fallbacks.map((rating): Added => [`${rating} object`, rating]),
-      ),
-      { now: during(puzzleNumber) },
-    );
-    expect(run.status, run.stderr).toBe(0);
-    const schedule = (await readBundle(run.bundleDir)).schedule;
-    expect([aimFor(puzzleNumber), aimFor(puzzleNumber + 1)]).toEqual([aim, aim]);
-    expect(scheduledOn(schedule, puzzleNumber)!.noun).toBe(`${fallbacks[0]} object`);
-    expect(scheduledOn(schedule, puzzleNumber + 1)!.noun).toBe(`${fallbacks[1]} object`);
-    for (const [day, fallback] of [puzzleNumber, puzzleNumber + 1].map((day, i) => [day, fallbacks[i]])) {
-      expect(run.stdout).toMatch(new RegExp(`Puzzle Number ${day} \\(\\w+day\\) aims for ${aim} but takes ${fallback}`));
-    }
-  });
+  ])(
+    'on a day aiming for %s with none eligible, falls back in order and reports it',
+    async (aim, puzzleNumber, fallbacks) => {
+      const run = await curate(
+        await contentDir(
+          () => {},
+          fallbacks.map((rating): Added => [`${rating} object`, rating]),
+        ),
+        { now: during(puzzleNumber) },
+      );
+      expect(run.status, run.stderr).toBe(0);
+      const schedule = (await readBundle(run.bundleDir)).schedule;
+      expect([aimFor(puzzleNumber), aimFor(puzzleNumber + 1)]).toEqual([aim, aim]);
+      expect(scheduledOn(schedule, puzzleNumber)!.noun).toBe(`${fallbacks[0]} object`);
+      expect(scheduledOn(schedule, puzzleNumber + 1)!.noun).toBe(`${fallbacks[1]} object`);
+      for (const [day, fallback] of [puzzleNumber, puzzleNumber + 1].map((day, i) => [day, fallbacks[i]])) {
+        expect(run.stdout).toMatch(
+          // Built from this test's own table of ratings and Puzzle Numbers, never from input.
+          // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
+          new RegExp(`Puzzle Number ${day} \\(\\w+day\\) aims for ${aim} but takes ${fallback}`),
+        );
+      }
+    },
+  );
 
   test('stops where no object is eligible and still passes, reporting the last Puzzle Number covered and the days short', async () => {
     const run = await curate(await contentDir(() => {}, [['teacup', 'medium']]));

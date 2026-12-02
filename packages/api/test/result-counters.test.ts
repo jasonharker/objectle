@@ -47,7 +47,7 @@ function contract(name: string, open: () => Promise<ResultCounters>) {
   });
 }
 
-contract('In-memory Result counters', async () => memoryResultCounters());
+contract('In-memory Result counters', () => Promise.resolve(memoryResultCounters()));
 
 describe.skipIf(!databaseUrl)('Postgres Result counters', () => {
   const opened: { close(): Promise<void> }[] = [];

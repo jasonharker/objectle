@@ -7,7 +7,6 @@ import {
   Box3,
   Color,
   Material,
-  Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -22,7 +21,7 @@ import {
 } from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { normalizeModel, paletteColor, type Rgb } from '@objectle/shared/shader';
+import { isMesh, normalizeModel, paletteColor, type Rgb } from '@objectle/shared/shader';
 import { stageImageSize } from '@objectle/shared/stage-assets';
 import { simpleLosslessWebp, scrubbedGlb } from './asset-bytes.ts';
 import type { StageCamera, TextMark } from './stage-camera.ts';
@@ -37,9 +36,8 @@ export interface SourceModel {
 export async function loadSourceModel(bytes: ArrayBuffer): Promise<SourceModel> {
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
   const materialIndex = new WeakMap<Material, number>();
-  gltf.scene.traverse((node) => {
-    const mesh = node as Mesh;
-    if (!mesh.isMesh) return;
+  gltf.scene.traverse((mesh) => {
+    if (!isMesh(mesh)) return;
     for (const material of [mesh.material].flat()) {
       const index = gltf.parser.associations.get(material)?.materials;
       if (index !== undefined) materialIndex.set(material, index);
@@ -100,15 +98,17 @@ function textMaterial(source: Material, marks: TextMark[]): ShaderMaterial {
 /** A copy of the model drawn in `look`; the source model is left as it is. */
 export function lookOf({ scene, materialIndex }: SourceModel, look: Look, textMarks: TextMark[] = []): Object3D {
   const copy = scene.clone();
-  copy.traverse((node) => {
-    const mesh = node as Mesh;
-    if (!mesh.isMesh) return;
+  copy.traverse((mesh) => {
+    if (!isMesh(mesh)) return;
     const swap = (source: Material): Material => {
       if (look === 'silhouette') return new MeshBasicMaterial({ color: silhouetteColour, side: source.side });
       if (look === 'clay') return new MeshStandardMaterial({ color: clayColour, side: source.side });
       if (look === 'text') {
         const index = materialIndex.get(source);
-        return textMaterial(source, textMarks.filter(({ material }) => material === index));
+        return textMaterial(
+          source,
+          textMarks.filter(({ material }) => material === index),
+        );
       }
       return source;
     };
@@ -142,7 +142,13 @@ export function stageRenderer(canvas: HTMLCanvasElement, pixelRatio = 1): WebGLR
 }
 
 /** Draw `object` from `stageCamera` into the renderer's canvas at `size` pixels square. */
-export function drawFrame(renderer: WebGLRenderer, object: Object3D, stageCamera: StageCamera, bounds: Sphere, size: number) {
+export function drawFrame(
+  renderer: WebGLRenderer,
+  object: Object3D,
+  stageCamera: StageCamera,
+  bounds: Sphere,
+  size: number,
+) {
   renderer.setSize(size, size, false);
   const scene = new Scene().add(object);
   renderer.render(scene, cameraOf(stageCamera, bounds));
@@ -198,9 +204,16 @@ export function stageCameraProblems(
 }
 
 const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) =>
-  new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(`the canvas could not be encoded as ${type}`))), type, quality),
-  );
+  new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error(`the canvas could not be encoded as ${type}`));
+      },
+      type,
+      quality,
+    );
+  });
 
 /** Reveal Stage `revealStage` (1-5) as its asset: a 1024×1024 lossless WebP without metadata. */
 export async function stageImage(
@@ -240,6 +253,7 @@ export async function renderRevealStages(
   );
   if (problems.length > 0) return { problems, images: [], model: new Uint8Array() };
   const images: Uint8Array[] = [];
-  for (const [index, camera] of stageCameras.entries()) images.push(await stageImage(renderer, model, index + 1, camera));
+  for (const [index, camera] of stageCameras.entries())
+    images.push(await stageImage(renderer, model, index + 1, camera));
   return { problems, images, model: await stageModel(model, stageCameras[4]) };
 }

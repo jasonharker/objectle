@@ -42,6 +42,7 @@ _Avoid_: trait, property, tag, feature
 
 **Category**:
 The Attribute naming what a noun is mainly for; every noun has exactly one, decided by its primary purpose, from these fourteen:
+
 - **Food & Drink**: eaten or drunk (apple, croissant).
 - **Cooking & Dining**: preparing, serving or eating food (kettle, frying pan, mug).
 - **Music**: making music (guitar, trumpet).

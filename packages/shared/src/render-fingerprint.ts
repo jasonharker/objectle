@@ -72,7 +72,10 @@ async function sha256(data: Uint8Array | string): Promise<string> {
 export async function stageFingerprints(
   model: Uint8Array,
   stageCameras: unknown[],
-  { settings = renderSettings, renderCode = renderCodeVersion }: { settings?: RenderSettings; renderCode?: number } = {},
+  {
+    settings = renderSettings,
+    renderCode = renderCodeVersion,
+  }: { settings?: RenderSettings; renderCode?: number } = {},
 ): Promise<RenderFingerprint[]> {
   const modelDigest = await sha256(model);
   const { resolution, depth, blackFloor, hues, saturations } = settings;

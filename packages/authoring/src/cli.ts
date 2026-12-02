@@ -27,7 +27,11 @@ try {
 }
 const [command, contentDir, ...nouns] = parsed.positionals;
 const port = Number(parsed.values.port ?? 5174);
-if (contentDir === undefined || !Number.isInteger(port) || (command === 'serve' ? nouns.length > 0 : command !== 'render')) {
+if (
+  parsed.positionals.length < 2 ||
+  !Number.isInteger(port) ||
+  (command === 'serve' ? nouns.length > 0 : command !== 'render')
+) {
   console.error(usage);
   process.exit(2);
 }
@@ -37,9 +41,9 @@ if (command === 'serve') {
   console.log(`stage-authoring tool for ${contentDir} at ${url}`);
 } else {
   const { url, server } = await startAuthoringServer(contentDir, 0);
-  const browser = await launchChromium().catch(async (error: Error) => {
+  const browser = await launchChromium().catch(async (error: unknown) => {
     await server.close();
-    console.error(error.message);
+    console.error((error as Error).message);
     process.exit(1);
   });
   let problems: string[];
@@ -49,10 +53,9 @@ if (command === 'serve') {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${url}render.html`);
     await page.waitForFunction(() => typeof window.renderAnswerPool === 'function');
-    problems = await page.evaluate((nouns) => window.renderAnswerPool(nouns), nouns).catch((error: Error) => [
-      ...errors,
-      `rendering failed: ${error.message}`,
-    ]);
+    problems = await page
+      .evaluate((nouns) => window.renderAnswerPool(nouns), nouns)
+      .catch((error: unknown) => [...errors, `rendering failed: ${(error as Error).message}`]);
   } finally {
     await browser.close();
     await server.close();

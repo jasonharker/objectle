@@ -10,7 +10,7 @@ import { copyFixture, fixtureDir, startApi } from './harness.ts';
 
 async function editedFixture(edit: (bundle: ContentBundle) => void): Promise<string> {
   const dir = await copyFixture();
-  const bundle: ContentBundle = JSON.parse(await readFile(join(dir, 'bundle.json'), 'utf8'));
+  const bundle = JSON.parse(await readFile(join(dir, 'bundle.json'), 'utf8')) as ContentBundle;
   edit(bundle);
   await writeFile(join(dir, 'bundle.json'), JSON.stringify(bundle));
   return dir;
@@ -112,6 +112,12 @@ describe('Reveal Stage asset format (ADR-0006)', () => {
     return dir;
   }
 
+  /* eslint-disable
+    @typescript-eslint/no-explicit-any,
+    @typescript-eslint/no-unsafe-argument,
+    @typescript-eslint/no-unsafe-assignment,
+    @typescript-eslint/no-unsafe-member-access
+    -- glTF JSON is edited as a loose object, to break one field on purpose */
   /** A binary glTF with its JSON chunk edited; the binary chunk is kept as it is. */
   function editGlb(glb: Buffer, edit: (json: Record<string, any>) => void): Buffer {
     const jsonLength = glb.readUInt32LE(12);
@@ -188,7 +194,11 @@ describe('Reveal Stage asset format (ADR-0006)', () => {
     ['a name', (json: Record<string, any>) => void (json.nodes[0].name = 'Teapot'), /carries a name/],
     ['extras', (json: Record<string, any>) => void (json.meshes[0].extras = { source: 'teapot' }), /carries extras/],
     ['generator metadata', (json: Record<string, any>) => void (json.asset.generator = 'Teapot exporter'), /generator/],
-    ['a copyright notice', (json: Record<string, any>) => void (json.asset.copyright = 'Fixture Author A'), /copyright/],
+    [
+      'a copyright notice',
+      (json: Record<string, any>) => void (json.asset.copyright = 'Fixture Author A'),
+      /copyright/,
+    ],
     [
       'a reference to another file',
       (json: Record<string, any>) => void (json.images = [{ uri: 'teapot-texture.png' }]),
@@ -199,6 +209,7 @@ describe('Reveal Stage asset format (ADR-0006)', () => {
     await expect(loadContent(dir)).rejects.toThrow(/teapot.*Reveal Stage 6.*assets\/teapot-stage-6\.glb/);
     await expect(loadContent(dir)).rejects.toThrow(problem);
   });
+  /* eslint-enable */
 
   test('refuses a Reveal Stage 6 asset that is not a binary glTF', async () => {
     const dir = await withAsset('assets/pinecone-stage-6.glb', () => Buffer.from('{"asset":{"version":"2.0"}}'));

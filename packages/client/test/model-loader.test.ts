@@ -1,7 +1,7 @@
 // The loader seam: every model the client loads comes back already drawn
 // through the normalization shader (ADR-0002), whatever its source carried.
 import { Color, LinearSRGBColorSpace, Mesh, ShaderMaterial, type Material } from 'three';
-import { expect, test } from 'vitest';
+import { assert, expect, test } from 'vitest';
 import { loadModel } from '../src/model-loader.ts';
 
 /**
@@ -63,12 +63,12 @@ function glb(json: string, bin: Uint8Array): ArrayBuffer {
   return file.buffer;
 }
 
-const serve = (body: ArrayBuffer) => (async () => new Response(body)) as unknown as typeof fetch;
+const serve = (body: ArrayBuffer) => (() => Promise.resolve(new Response(body))) as unknown as typeof fetch;
 
 function materialsOf(model: Awaited<ReturnType<typeof loadModel>>) {
   const materials: Material[] = [];
   model.traverse((node) => {
-    if (node instanceof Mesh) materials.push(...[node.material].flat());
+    if (node instanceof Mesh) materials.push(...[node.material as Material | Material[]].flat());
   });
   return materials;
 }
@@ -78,10 +78,10 @@ test('every loaded model is drawn through the normalization shader', async () =>
 
   const materials = materialsOf(model);
   expect(materials).toHaveLength(1);
-  const [material] = materials as ShaderMaterial[];
-  expect(material).toBeInstanceOf(ShaderMaterial);
+  const [material] = materials;
+  assert(material instanceof ShaderMaterial);
   expect(material.name).toBe('objectle-normalization');
-  expect(material.uniforms.baseColor.value.toArray()).toEqual(
+  expect((material.uniforms.baseColor.value as Color).toArray()).toEqual(
     new Color().setRGB(0.2, 0.4, 0.6, LinearSRGBColorSpace).toArray(),
   );
 });
@@ -89,7 +89,8 @@ test('every loaded model is drawn through the normalization shader', async () =>
 test('a loaded model’s baked lighting and vertex colours are discarded', async () => {
   const model = await loadModel(serve(bakedModel()), '/model');
 
-  const [material] = materialsOf(model) as ShaderMaterial[];
+  const [material] = materialsOf(model);
+  assert(material instanceof ShaderMaterial);
   expect(material.vertexColors).toBe(false);
   expect(material.lights).toBe(false);
   for (const baked of ['emissive', 'emissiveMap', 'lightMap', 'aoMap']) {

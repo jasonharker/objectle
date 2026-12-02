@@ -1,0 +1,8 @@
+{
+  "gitignore": true,
+  "globs": ["**/*.md"],
+  "config": {
+    // Prose is one line per paragraph.
+    "MD013": false
+  }
+}

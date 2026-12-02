@@ -13,7 +13,7 @@ declare global {
 }
 
 window.renderAnswerPool = async (nouns) => {
-  const content: AuthoringContent = await (await fetch('/authoring/content')).json();
+  const content = (await (await fetch('/authoring/content')).json()) as AuthoringContent;
   const wanted = nouns.length > 0 ? nouns : content.authored.map(({ noun }) => noun);
   const renderer = stageRenderer(document.createElement('canvas'));
   const problems: string[] = [];

@@ -26,6 +26,7 @@ import {
   weld,
 } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
+import { present } from '@objectle/shared';
 import { creditProblems, inputFiles, readInput, staysInside } from './build.ts';
 
 /** Most triangles a prepared model keeps; denser sources are simplified down to it. */
@@ -56,11 +57,16 @@ function triangles(doc: Document): number {
     .listMeshes()
     .flatMap((mesh) => mesh.listPrimitives())
     .filter((primitive) => primitive.getMode() === 4) // TRIANGLES
-    .reduce((sum, primitive) => sum + (primitive.getIndices() ?? primitive.getAttribute('POSITION')!).getCount() / 3, 0);
+    .reduce(
+      (sum, primitive) =>
+        sum +
+        (primitive.getIndices() ?? present(primitive.getAttribute('POSITION'), 'a POSITION attribute')).getCount() / 3,
+      0,
+    );
 }
 
 function dimensions(doc: Document): number[] {
-  const { min, max } = getBounds(doc.getRoot().getDefaultScene()!);
+  const { min, max } = getBounds(present(doc.getRoot().getDefaultScene(), 'a default scene'));
   return max.map((value, axis) => value - min[axis]);
 }
 
@@ -74,7 +80,8 @@ function dropLighting(doc: Document): { dropped: string[]; vertexColoured: numbe
     if (!keptExtensions.has(extension.extensionName)) extension.dispose();
   }
   for (const material of root.listMaterials()) {
-    if (material.getEmissiveTexture() || material.getEmissiveFactor().some((value) => value > 0)) dropped.add('emissive glow');
+    if (material.getEmissiveTexture() || material.getEmissiveFactor().some((value) => value > 0))
+      dropped.add('emissive glow');
     if (material.getOcclusionTexture()) dropped.add('occlusion map');
     material
       .setEmissiveTexture(null)
@@ -118,7 +125,7 @@ export async function prepareModel(contentDir: string, noun: string, source: str
     problems.push(`${label} has Size ${JSON.stringify(size)}, which is not a positive number of metres`);
   }
   if (typeof model !== 'string' || !model.endsWith('.glb')) {
-    problems.push(`${label} has model ${model}, which is not a .glb file`);
+    problems.push(`${label} has model ${String(model)}, which is not a .glb file`);
   } else if (!staysInside(model)) {
     problems.push(`${label} has model ${model}, which is outside the content directory`);
   }
@@ -135,7 +142,7 @@ export async function prepareModel(contentDir: string, noun: string, source: str
   doc.setLogger(new Logger(Logger.Verbosity.WARN));
 
   const root = doc.getRoot();
-  const scene = root.getDefaultScene() ?? root.listScenes()[0];
+  const scene = root.getDefaultScene() ?? root.listScenes().at(0);
   if (scene === undefined) return { problems: [`source model ${source} has no geometry`], report };
   root.setDefaultScene(scene);
   for (const other of root.listScenes()) if (other !== scene) other.dispose();
@@ -154,7 +161,8 @@ export async function prepareModel(contentDir: string, noun: string, source: str
   }
   scene.addChild(whole);
   const longest = Math.max(...dimensions(doc));
-  if (!(Number.isFinite(longest) && longest > 0)) return { problems: [`source model ${source} has no geometry`], report };
+  if (!(Number.isFinite(longest) && longest > 0))
+    return { problems: [`source model ${source} has no geometry`], report };
   const factor = (size as number) / longest;
   whole.setScale([factor, factor, factor]);
 
@@ -184,7 +192,7 @@ export async function prepareModel(contentDir: string, noun: string, source: str
   await writeFile(out, bytes);
 
   report.push(
-    `prepared "${noun}" into ${model}: ${plural(preparedTriangles, 'triangle')}, ${Math.ceil(bytes.length / 1024)} KB`,
+    `prepared "${noun}" into ${model as string}: ${plural(preparedTriangles, 'triangle')}, ${Math.ceil(bytes.length / 1024)} KB`,
     `scaled ×${round(factor)} so its longest dimension (${round(longest)} in the source) is its Size; ` +
       `it is now ${dimensions(doc).map(round).join(' × ')} m, so check that against a real ${noun}`,
   );
@@ -213,7 +221,9 @@ export async function prepareModel(contentDir: string, noun: string, source: str
   }
   const large = root.listTextures().filter((texture) => Math.max(...(texture.getSize() ?? [0])) > textureBudget);
   for (const texture of large) {
-    report.push(`check: texture "${texture.getName()}" is ${texture.getSize()!.join('×')}, over ${textureBudget}`);
+    report.push(
+      `check: texture "${texture.getName()}" is ${present(texture.getSize(), 'a texture size').join('×')}, over ${textureBudget}`,
+    );
   }
   if (bytes.length > byteBudget) report.push(`check: over the ${byteBudget / 1_000_000} MB model budget`);
   return { problems: [], report };

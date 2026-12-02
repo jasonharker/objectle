@@ -8,7 +8,7 @@ import { copyFixture, fixtureDir, startGame } from './harness.ts';
 const days = ['2027-03-01T20:00:00Z', '2027-03-02T20:00:00Z', '2027-03-03T20:00:00Z'];
 
 async function fixtureBundle(): Promise<ContentBundle> {
-  return JSON.parse(await readFile(join(fixtureDir, 'bundle.json'), 'utf8'));
+  return JSON.parse(await readFile(join(fixtureDir, 'bundle.json'), 'utf8')) as ContentBundle;
 }
 
 describe('A new game', () => {

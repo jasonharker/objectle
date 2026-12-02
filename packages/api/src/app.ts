@@ -16,6 +16,7 @@ import type {
   StageAsset,
   WrongGuess,
 } from '@objectle/shared';
+import { present } from '@objectle/shared';
 import { puzzleNumberAt } from '@objectle/shared/calendar';
 import { revealStageCount, type Content, type StageAsset as BundledAsset } from './content.ts';
 import { feedback } from './feedback.ts';
@@ -74,7 +75,16 @@ export function buildApp({
   // Sorted, so the order says nothing about which nouns are in the Answer Pool.
   const guessVocabulary: GuessVocabularyResponse = { names: [...vocabulary].sort() };
   const creditByName = new Map(content.bundle.guessVocabulary.map(({ name, credit }) => [name, credit]));
-  const modelCredit = (name: string): ModelCredit => ({ name, credit: creditByName.get(name)! });
+  const modelCredit = (name: string): ModelCredit => ({
+    name,
+    credit: present(creditByName.get(name), `Credit of "${name}"`),
+  });
+  // Loading the content checked that every scheduled Puzzle Number and Guess Vocabulary noun has these.
+  const dailyObjectOf = (puzzleNumber: number) =>
+    present(content.dailyObject(puzzleNumber), `Daily Object of Puzzle Number ${puzzleNumber}`);
+  const revealStagesOf = (puzzleNumber: number) =>
+    present(content.revealStages(puzzleNumber), `Reveal Stages of Puzzle Number ${puzzleNumber}`);
+  const nounOf = (name: string) => present(content.noun(name), `Guess Vocabulary noun "${name}"`);
   const credits: CreditsResponse = { credits: [...vocabulary].sort().map(modelCredit) };
 
   // A stage asset's public id is a keyed hash of the Puzzle Number and its
@@ -84,7 +94,10 @@ export function buildApp({
   const publicAssetId = (puzzleNumber: number, { id }: BundledAsset) =>
     createHmac('sha256', assetIdKey).update(`${puzzleNumber} ${id}`).digest('hex');
   const stageAssets = (puzzleNumber: number, assets: BundledAsset[]): StageAsset[] =>
-    assets.map((asset) => ({ url: `/api/stage-assets/${publicAssetId(puzzleNumber, asset)}`, mediaType: asset.mediaType }));
+    assets.map((asset) => ({
+      url: `/api/stage-assets/${publicAssetId(puzzleNumber, asset)}`,
+      mediaType: asset.mediaType,
+    }));
 
   /**
    * The progress a Play Token records, or undefined if it is not valid. A
@@ -108,7 +121,7 @@ export function buildApp({
 
   /** The Reveal Stage a game is at and its Result, from the Guesses so far. */
   const play = ({ puzzleNumber, guesses }: Progress): { revealStage: number; result: Result | null } => {
-    const solvedAt = guesses.indexOf(content.dailyObject(puzzleNumber)!) + 1;
+    const solvedAt = guesses.indexOf(dailyObjectOf(puzzleNumber)) + 1;
     if (solvedAt > 0) return { revealStage: solvedAt, result: { solved: true, revealStage: solvedAt } };
     if (guesses.length >= revealStageCount) return { revealStage: revealStageCount, result: { solved: false } };
     return { revealStage: guesses.length + 1, result: null };
@@ -116,16 +129,16 @@ export function buildApp({
 
   /** Feedback and a Ghost for each wrong Guess. A correct Guess has neither. */
   const wrongGuesses = ({ puzzleNumber, guesses }: Progress): WrongGuess[] => {
-    const dailyObject = content.noun(content.dailyObject(puzzleNumber)!)!;
+    const dailyObject = nounOf(dailyObjectOf(puzzleNumber));
     return guesses
       .filter((guess) => guess !== dailyObject.name)
       .map((guess) => {
-        const noun = content.noun(guess)!;
+        const noun = nounOf(guess);
         return {
           guess,
           feedback: feedback(noun, dailyObject),
           ghost: {
-            url: `/api/models/${content.modelOf(guess)!.id}`,
+            url: `/api/models/${present(content.modelOf(guess), `model of "${guess}"`).id}`,
             // Rounded, so one Guess does not give away the Daily Object's exact Size.
             relativeSize: Number((noun.size / dailyObject.size).toPrecision(2)),
           },
@@ -139,11 +152,11 @@ export function buildApp({
     result: Result,
     counted?: Distribution,
   ): Promise<EndOfGame> => {
-    const dailyObject = content.dailyObject(puzzleNumber)!;
+    const dailyObject = dailyObjectOf(puzzleNumber);
     const distribution = counted ?? (await resultCounters.distribution(puzzleNumber));
     return {
       dailyObject: modelCredit(dailyObject),
-      lastStageAssets: stageAssets(puzzleNumber, content.revealStages(puzzleNumber)![revealStageCount - 1]),
+      lastStageAssets: stageAssets(puzzleNumber, revealStagesOf(puzzleNumber)[revealStageCount - 1]),
       ghostCredits: guesses.filter((guess) => guess !== dailyObject).map(modelCredit),
       distribution,
       beatPercentage: beatPercentage(distribution, result),
@@ -152,13 +165,13 @@ export function buildApp({
 
   const position = async (progress: Progress, counted?: Distribution): Promise<GameResponse> => {
     const { revealStage, result } = play(progress);
-    const assets = content.revealStages(progress.puzzleNumber)![revealStage - 1];
+    const assets = revealStagesOf(progress.puzzleNumber)[revealStage - 1];
     return {
       playToken: signPlayToken(progress, signingKey),
       puzzleNumber: progress.puzzleNumber,
       revealStage,
       stageAssets: stageAssets(progress.puzzleNumber, assets),
-      firstLetter: revealStage === revealStageCount ? content.dailyObject(progress.puzzleNumber)!.charAt(0) : null,
+      firstLetter: revealStage === revealStageCount ? dailyObjectOf(progress.puzzleNumber).charAt(0) : null,
       guesses: progress.guesses,
       result,
       wrongGuesses: wrongGuesses(progress),
@@ -168,9 +181,9 @@ export function buildApp({
 
   const freshGame = (puzzleNumber: number) => position({ puzzleNumber, guesses: [] });
 
-  app.get('/api/guess-vocabulary', async () => guessVocabulary);
+  app.get('/api/guess-vocabulary', () => guessVocabulary);
 
-  app.get('/api/credits', async () => credits);
+  app.get('/api/credits', () => credits);
 
   // Start or resume. A Play Token for any other Puzzle Number gets a fresh game.
   app.post<{ Body: GameRequest | null }>('/api/game', async (request, reply) => {
@@ -246,7 +259,11 @@ export function buildApp({
  * clock on every scrape; before launch it counts from Puzzle Number 1, and
  * once the Schedule has run out it is zero or negative.
  */
-export function buildMetricsApp({ clock, launchDate, content }: Pick<Dependencies, 'clock' | 'launchDate' | 'content'>) {
+export function buildMetricsApp({
+  clock,
+  launchDate,
+  content,
+}: Pick<Dependencies, 'clock' | 'launchDate' | 'content'>) {
   const app = Fastify();
   const scheduled = new Set(content.bundle.schedule.map(({ puzzleNumber }) => puzzleNumber));
 
