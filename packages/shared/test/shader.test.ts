@@ -31,7 +31,7 @@ function sourceModel() {
 function materialsOf(root: THREE.Object3D) {
   const materials: THREE.Material[] = [];
   root.traverse((node) => {
-    if (node instanceof THREE.Mesh) materials.push(...[node.material].flat());
+    if (node instanceof THREE.Mesh) materials.push(...[node.material as THREE.Material | THREE.Material[]].flat());
   });
   return materials;
 }
@@ -55,10 +55,10 @@ test('keeps the base colour and colour map of each source material', () => {
   normalizeModel(model);
 
   const bodyMaterial = body.material as unknown as THREE.ShaderMaterial;
-  expect(bodyMaterial.uniforms.baseColor.value.getHex()).toBe(0x336699);
+  expect((bodyMaterial.uniforms.baseColor.value as THREE.Color).getHex()).toBe(0x336699);
   expect(bodyMaterial.uniforms.map.value).toBe(map);
   const [darkLens] = lens.material as unknown as THREE.ShaderMaterial[];
-  expect(darkLens.uniforms.baseColor.value.getHex()).toBe(0x050505);
+  expect((darkLens.uniforms.baseColor.value as THREE.Color).getHex()).toBe(0x050505);
   expect(darkLens.uniforms.map.value).toBeNull();
 });
 

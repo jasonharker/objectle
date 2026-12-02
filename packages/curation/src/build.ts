@@ -21,6 +21,7 @@ import { dirname, isAbsolute, join, normalize, sep } from 'node:path';
 import {
   categories,
   difficultyRatings,
+  present,
   primaryMaterials,
   revealStageCount,
   type AnswerPoolEntry,
@@ -119,7 +120,7 @@ export async function readInput(contentDir: string, file: string, problems: stri
     problems.push(`${file} is not a JSON array`);
     return undefined;
   }
-  return value;
+  return value as unknown[];
 }
 
 /** The Schedule in a previous bundle's bundle.json, or undefined having said why it can't be read. */
@@ -142,10 +143,10 @@ async function readPreviousSchedule(
   }
   // Its Puzzle Numbers count from its own Launch Date, so they mean other days.
   if (bundle.launchDate !== launchDate) {
-    problems.push(`previous bundle ${file} is built for Launch Date ${bundle.launchDate}, not ${launchDate}`);
+    problems.push(`previous bundle ${file} is built for Launch Date ${String(bundle.launchDate)}, not ${launchDate}`);
     return undefined;
   }
-  return bundle.schedule;
+  return bundle.schedule as unknown[];
 }
 
 /** Why a noun's Credit can't be shown, if it can't: every model needs an author, source and license. */
@@ -351,7 +352,9 @@ export async function buildContent(
   if (Number.isNaN(now.getTime())) problems.push('the build was given no valid instant to run at');
   /** The active Puzzle Number; 0 or less before launch. */
   const active =
-    launchDay === undefined || Number.isNaN(now.getTime()) ? NaN : dayOf(pacificDateAt(now))! - launchDay + 1;
+    launchDay === undefined || Number.isNaN(now.getTime())
+      ? NaN
+      : present(dayOf(pacificDateAt(now)), 'the Pacific date') - launchDay + 1;
 
   // A past Puzzle Number may name a noun that has since left the Answer Pool;
   // the active one may not, as it can never be reassigned (ADR-0007).
@@ -425,7 +428,7 @@ export async function buildContent(
     pins,
     previous,
     active,
-    launchDay: launchDay!,
+    launchDay: present(launchDay, 'the Launch Date'),
     seed,
   });
 

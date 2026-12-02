@@ -12,6 +12,7 @@
 // (one per line on stderr); or 2 on a usage error.
 import { parseArgs } from 'node:util';
 import { buildContent } from './build.ts';
+import { present } from '@objectle/shared';
 import { dayOf } from '@objectle/shared/calendar';
 
 const usage =
@@ -50,7 +51,7 @@ if (
 const [contentDir, bundleDir] = positionals;
 
 const { problems, notices, upcoming } = await buildContent(contentDir, bundleDir, {
-  launchDate: launchDate!,
+  launchDate: present(launchDate, '--launch-date'),
   now,
   previousBundle,
   seed: values.seed,
@@ -65,7 +66,9 @@ if (problems.length > 0) {
   for (const notice of notices) console.log(notice);
   console.log('upcoming Schedule:');
   for (const { puzzleNumber, noun, pinned } of upcoming) {
-    const date = new Date((dayOf(launchDate)! + puzzleNumber - 1) * 86_400_000).toISOString().slice(0, 10);
+    const date = new Date((present(dayOf(launchDate), '--launch-date') + puzzleNumber - 1) * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     console.log(`Puzzle Number ${puzzleNumber} on ${date}: ${noun}${pinned ? ', Pinned' : ''}`);
   }
   console.log(`wrote the content bundle to ${bundleDir}`);

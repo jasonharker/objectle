@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import type { ContentBundle, GameResponse } from '@objectle/shared';
+import type { ContentBundle, ErrorResponse, GameResponse } from '@objectle/shared';
 import { copyFixture, fixtureDir, playGuesses, resumeGame, startApi, startGame, submitGuess } from './harness.ts';
 
 // Launch Date 2027-03-01: Puzzle Number 1, whose Daily Object is the teapot.
@@ -11,7 +11,7 @@ const daily = 'teapot';
 const wrong = ['wooden spoon', 'claw hammer', 'rubber duck', 'tennis ball', 'paperclip', 'house brick'];
 
 async function fixtureBundle(): Promise<ContentBundle> {
-  return JSON.parse(await readFile(join(fixtureDir, 'bundle.json'), 'utf8'));
+  return JSON.parse(await readFile(join(fixtureDir, 'bundle.json'), 'utf8')) as ContentBundle;
 }
 
 async function newGame(now: string | (() => string) = day1) {
@@ -84,7 +84,7 @@ describe('A Guess', () => {
     const { api, game } = await newGame();
     const rejected = await submitGuess(api, game.playToken, 'kettle');
     expect(rejected.statusCode).toBe(422);
-    expect(rejected.json().error).toMatch(/Guess Vocabulary/);
+    expect(rejected.json<ErrorResponse>().error).toMatch(/Guess Vocabulary/);
 
     const [next] = await playGuesses(api, game.playToken, [wrong[0]]);
     expect(next.revealStage).toBe(2);
@@ -96,7 +96,7 @@ describe('A Guess', () => {
     const [first] = await playGuesses(api, game.playToken, [wrong[0]]);
     const repeated = await submitGuess(api, first.playToken, wrong[0]);
     expect(repeated.statusCode).toBe(422);
-    expect(repeated.json().error).toMatch(/already guessed/);
+    expect(repeated.json<ErrorResponse>().error).toMatch(/already guessed/);
 
     const [next] = await playGuesses(api, first.playToken, [wrong[1]]);
     expect(next.revealStage).toBe(3);
@@ -236,7 +236,7 @@ describe('Reveal Stages', () => {
       expect(asset.headers['content-type']).toBe(g.stageAssets[0].mediaType);
     }
     expect(games.map((g) => g.stageAssets.map(({ mediaType }) => mediaType))).toEqual([
-      ...Array(5).fill(['image/webp']),
+      ...Array<string[]>(5).fill(['image/webp']),
       ['model/gltf-binary'],
     ]);
   });

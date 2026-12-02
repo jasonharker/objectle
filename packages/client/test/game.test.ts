@@ -9,10 +9,10 @@ import { hiddenDailyObject, scaleToLongestDimension } from '../src/stage-view.ts
 
 async function apiFetch(now: string): Promise<typeof fetch> {
   const api = await startApi({ now });
-  return (async (input: string | URL | Request, init?: RequestInit) => {
+  return async (input: string | URL | Request, init?: RequestInit) => {
     const response = await api.inject({
       method: (init?.method ?? 'GET') as 'GET' | 'POST',
-      url: String(input),
+      url: input instanceof Request ? input.url : input.toString(),
       headers: init?.headers as Record<string, string>,
       payload: init?.body as string | undefined,
     });
@@ -20,7 +20,7 @@ async function apiFetch(now: string): Promise<typeof fetch> {
       status: response.statusCode,
       headers: response.headers as Record<string, string>,
     });
-  }) as typeof fetch;
+  };
 }
 
 function memoryStorage() {
@@ -150,7 +150,7 @@ test('Reveal Stages 1–5 are images; stage 6 is a model with its Stage Camera a
   }
 
   expect(games.map((game) => game.stageAssets.map(({ mediaType }) => mediaType))).toEqual([
-    ...Array(5).fill(['image/webp']),
+    ...Array<string[]>(5).fill(['image/webp']),
     [modelMediaType],
   ]);
   expect(games.map(dailyObjectModel)).toEqual([
@@ -200,10 +200,8 @@ test('loads every model’s Credit for the credits page', async () => {
 });
 
 describe('when the API cannot be reached', () => {
-  const unreachable = (async () => {
-    throw new TypeError('fetch failed');
-  }) as typeof fetch;
-  const badGateway = (async () => new Response('Bad Gateway', { status: 502 })) as typeof fetch;
+  const unreachable = (() => Promise.reject(new TypeError('fetch failed'))) as typeof fetch;
+  const badGateway = (() => Promise.resolve(new Response('Bad Gateway', { status: 502 }))) as typeof fetch;
 
   test.each([
     ['unreachable', unreachable],

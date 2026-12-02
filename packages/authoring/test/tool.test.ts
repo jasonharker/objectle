@@ -12,6 +12,15 @@ import { chromiumPath, launchChromium } from '../src/chromium.ts';
 import { startAuthoringServer } from '../src/server.ts';
 import { caddy, caddyModel } from './fixture-model.ts';
 
+// Content is JSON written by hand, so tests edit it as loose objects.
+/* eslint-disable
+  @typescript-eslint/no-explicit-any,
+  @typescript-eslint/no-unsafe-argument,
+  @typescript-eslint/no-unsafe-assignment,
+  @typescript-eslint/no-unsafe-call,
+  @typescript-eslint/no-unsafe-member-access,
+  @typescript-eslint/no-unsafe-return
+  -- they break it field by field on purpose, which a type would forbid */
 type Json = any;
 
 async function contentDir(): Promise<string> {
@@ -49,7 +58,7 @@ const views: Record<number, [string, string, string]> = {
 
 const numbers = (text: string) => text.split(',').map(Number);
 
-let browser: Browser;
+let browser: Browser | undefined;
 beforeAll(async () => {
   if (chromiumPath() !== undefined) browser = await launchChromium();
 });
@@ -57,7 +66,7 @@ afterAll(() => browser?.close());
 
 async function openTool(dir: string): Promise<Page> {
   const { url, server } = await startAuthoringServer(dir, 0);
-  const page = await browser.newPage();
+  const page = await browser!.newPage();
   page.on('close', () => server.close());
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -101,7 +110,7 @@ describe.skipIf(chromiumPath() === undefined)('the stage-authoring tool', { time
       const [position, target, fov] = views[index + 1];
       expect(stageCamera).toEqual({ position: numbers(position), target: numbers(target), fov: Number(fov) });
     });
-    for (const [index, { assets }] of entry.revealStages.entries()) {
+    for (const [index, { assets }] of (entry.revealStages as Json[]).entries()) {
       expect(stageAssetProblems(index + 1, await readFile(join(dir, assets[0])))).toEqual([]);
     }
     const built = await buildContent(dir, join(dir, 'bundle'), {

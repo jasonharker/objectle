@@ -1,7 +1,7 @@
 // Schedule generation around Pins, by the policy of ADR-0007. Terms follow
 // GLOSSARY.md.
 import { createHash } from 'node:crypto';
-import type { DifficultyRating, ScheduleEntry } from '@objectle/shared';
+import { present, type DifficultyRating, type ScheduleEntry } from '@objectle/shared';
 
 /** How many Puzzle Numbers past the active one each build assigns. */
 export const planningHorizon = 90;
@@ -60,8 +60,9 @@ export function planSchedule({ answerPool, pins, previous, active, launchDay, se
   /** Every Puzzle Number each noun is assigned to. */
   const appearances = new Map<string, number[]>();
   const appear = (noun: string, puzzleNumber: number) => {
-    if (!appearances.has(noun)) appearances.set(noun, []);
-    appearances.get(noun)!.push(puzzleNumber);
+    const list = appearances.get(noun) ?? [];
+    list.push(puzzleNumber);
+    appearances.set(noun, list);
   };
   for (const { noun, puzzleNumber } of assigned.values()) appear(noun, puzzleNumber);
 
@@ -87,7 +88,9 @@ export function planSchedule({ answerPool, pins, previous, active, launchDay, se
         .filter((noun) => (appearances.get(noun) ?? []).every((p) => Math.abs(p - puzzleNumber) >= repeatGap));
       if (eligible.length === 0) continue;
       const keys = new Map(eligible.map((noun) => [noun, shuffleKey(noun)]));
-      eligible.sort((a, b) => lastBefore(a) - lastBefore(b) || (keys.get(a)! < keys.get(b)! ? -1 : 1));
+      eligible.sort(
+        (a, b) => lastBefore(a) - lastBefore(b) || (present(keys.get(a), a) < present(keys.get(b), b) ? -1 : 1),
+      );
       choice = { noun: eligible[0], rating };
       break;
     }

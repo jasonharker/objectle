@@ -8,6 +8,15 @@ import { describe, expect, test } from 'vitest';
 import { stageFingerprints } from '@objectle/shared/render-fingerprint';
 import { readAuthoringContent, saveAuthoredObject, type AuthoredObject } from '../src/content-store.ts';
 
+// Content is JSON written by hand, so tests edit it as loose objects.
+/* eslint-disable
+  @typescript-eslint/no-explicit-any,
+  @typescript-eslint/no-unsafe-argument,
+  @typescript-eslint/no-unsafe-assignment,
+  @typescript-eslint/no-unsafe-call,
+  @typescript-eslint/no-unsafe-member-access,
+  @typescript-eslint/no-unsafe-return
+  -- they break it field by field on purpose, which a type would forbid */
 type Json = any;
 
 /** A 1024×1024 lossless WebP header and a payload: the ADR-0006 image format, as far as the check reads. */

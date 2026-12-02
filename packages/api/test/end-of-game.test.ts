@@ -12,7 +12,7 @@ const daily = 'teapot';
 const wrong = ['wooden spoon', 'claw hammer', 'rubber duck', 'tennis ball', 'paperclip', 'house brick'];
 
 async function fixtureBundle(): Promise<ContentBundle> {
-  return JSON.parse(await readFile(join(fixtureDir, 'bundle.json'), 'utf8'));
+  return JSON.parse(await readFile(join(fixtureDir, 'bundle.json'), 'utf8')) as ContentBundle;
 }
 
 async function creditOf(name: string) {
@@ -250,9 +250,7 @@ describe('Result counters', () => {
     const counters = memoryResultCounters();
     const unreadable: ResultCounters = {
       increment: (puzzleNumber, result) => counters.increment(puzzleNumber, result),
-      distribution: async () => {
-        throw new Error('the Distribution cannot be read');
-      },
+      distribution: () => Promise.reject(new Error('the Distribution cannot be read')),
     };
     const api = await startApi({ now: day1, resultCounters: unreadable });
     const end = await finish(api, solvedAt(2));

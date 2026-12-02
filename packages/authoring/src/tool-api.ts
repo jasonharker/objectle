@@ -20,7 +20,7 @@ export async function saveObject(
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(request),
   });
-  const result = await response.json();
+  const result = (await response.json()) as { error?: string; problems: string[] };
   if (!response.ok) throw new Error(result.error);
-  return result.problems as string[];
+  return result.problems;
 }

@@ -13,7 +13,7 @@ const day1 = '2027-03-01T20:00:00Z';
 const day2 = '2027-03-02T20:00:00Z';
 
 async function fixtureBundle(): Promise<ContentBundle> {
-  return JSON.parse(await readFile(join(fixtureDir, 'bundle.json'), 'utf8'));
+  return JSON.parse(await readFile(join(fixtureDir, 'bundle.json'), 'utf8')) as ContentBundle;
 }
 
 async function newGame(now: string, contentDir?: string) {
@@ -74,7 +74,7 @@ describe('Feedback', () => {
 
     async function boundaryFixture(): Promise<string> {
       const dir = await copyFixture();
-      const bundle: ContentBundle = JSON.parse(await readFile(join(dir, 'bundle.json'), 'utf8'));
+      const bundle = JSON.parse(await readFile(join(dir, 'bundle.json'), 'utf8')) as ContentBundle;
       const template = bundle.guessVocabulary.find(({ name }) => name === 'rubber duck')!;
       for (const [n, [name, size]] of Object.entries(boundaryNouns).entries()) {
         const model = `models/boundary-${n}.glb`;

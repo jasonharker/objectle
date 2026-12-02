@@ -1,8 +1,9 @@
+import { present } from '@objectle/shared';
 import { creditItem } from './credit.ts';
 import { loadCredits, outageMessage } from './game.ts';
 
-const list = document.querySelector('#credits')!;
-const message = document.querySelector('#message')!;
+const list = present(document.querySelector('#credits'), '#credits');
+const message = present(document.querySelector('#message'), '#message');
 
 try {
   list.replaceChildren(...(await loadCredits(fetch)).map(creditItem));

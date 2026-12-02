@@ -39,50 +39,62 @@ export interface AuthoringContent {
   authored: AuthoredObject[];
 }
 
-type Json = Record<string, any>;
+/** A guess-vocabulary.json entry, as far as the tool reads it. */
+interface VocabularyEntry {
+  name: string;
+  model: string;
+}
 
-async function readArray(contentDir: string, file: string, missing?: Json[]): Promise<Json[]> {
+/** An answer-pool.json entry as the curator or an earlier save wrote it: anything but its noun is checked before use. */
+type PoolEntry = { noun: string } & Record<string, unknown>;
+
+/** A Reveal Stage of a PoolEntry, likewise unchecked. */
+type PoolStage = Record<string, unknown> | null;
+
+async function readArray<T>(contentDir: string, file: string, missing?: T[]): Promise<T[]> {
   let text: string;
   try {
     text = await readFile(join(contentDir, file), 'utf8');
   } catch (error) {
     if (missing !== undefined && (error as NodeJS.ErrnoException).code === 'ENOENT') return missing;
-    throw new Error(`${file} cannot be read from ${contentDir}`);
+    throw new Error(`${file} cannot be read from ${contentDir}`, { cause: error });
   }
-  const value = JSON.parse(text);
+  const value: unknown = JSON.parse(text);
   if (!Array.isArray(value)) throw new Error(`${file} is not a JSON array`);
-  return value;
+  return value as T[];
 }
 
 /** A recorded Answer Pool entry as authored, or undefined if its Stage Cameras are not all recorded yet. */
-function authoredOf(entry: Json): AuthoredObject | undefined {
-  const stageCameras = Array.isArray(entry.revealStages)
-    ? entry.revealStages.slice(0, stageCameraCount).map((stage: Json) => stage?.stageCamera)
+function authoredOf(entry: PoolEntry): AuthoredObject | undefined {
+  const stageCameras: unknown[] = Array.isArray(entry.revealStages)
+    ? entry.revealStages.slice(0, stageCameraCount).map((stage: PoolStage) => stage?.stageCamera)
     : [];
   if (stageCameras.length !== stageCameraCount || !stageCameras.every(isStageCamera)) return undefined;
   return {
     noun: entry.noun,
-    difficultyRating: entry.difficultyRating,
+    difficultyRating: entry.difficultyRating as DifficultyRating,
     stageCameras: stageCameras as AuthoredObject['stageCameras'],
-    textMarks: Array.isArray(entry.textMarks) ? entry.textMarks : [],
+    textMarks: Array.isArray(entry.textMarks) ? (entry.textMarks as TextMark[]) : [],
   };
 }
 
 export async function readAuthoringContent(contentDir: string): Promise<AuthoringContent> {
-  const vocabulary = await readArray(contentDir, 'guess-vocabulary.json');
-  const answerPool = await readArray(contentDir, 'answer-pool.json', []);
+  const vocabulary = await readArray<VocabularyEntry>(contentDir, 'guess-vocabulary.json');
+  const answerPool = await readArray<PoolEntry>(contentDir, 'answer-pool.json', []);
   return {
     guessVocabulary: vocabulary.map(({ name, model }) => ({ name, model })),
     authored: answerPool.flatMap((entry) => authoredOf(entry) ?? []),
   };
 }
 
-/** Why `object` cannot be recorded; empty if it can. */
+/** Why `object`, which arrived as JSON in a save, cannot be recorded; empty if it can. */
 function authoredProblems({ noun, difficultyRating, stageCameras, textMarks }: AuthoredObject, names: Set<string>) {
   const problems: string[] = [];
   const label = `Answer Pool object "${noun}"`;
   if (!names.has(noun)) problems.push(`${noun} is not in the Guess Vocabulary`);
-  if (difficultyRating === undefined || difficultyRating === null) problems.push(`${label} has no Difficulty Rating`);
+  // Typed as checked, but this is the check.
+  const rating: unknown = difficultyRating;
+  if (rating === undefined || rating === null) problems.push(`${label} has no Difficulty Rating`);
   else if (!difficultyRatings.includes(difficultyRating)) {
     problems.push(
       `${label} has Difficulty Rating ${JSON.stringify(difficultyRating)}, which is not easy, medium or hard`,
@@ -118,9 +130,9 @@ export async function saveAuthoredObject(
   object: AuthoredObject,
   { images, model }: RenderedAssets,
 ): Promise<string[]> {
-  const vocabulary = await readArray(contentDir, 'guess-vocabulary.json');
+  const vocabulary = await readArray<VocabularyEntry>(contentDir, 'guess-vocabulary.json');
   const names = new Set(vocabulary.map(({ name }) => name));
-  const answerPool = await readArray(contentDir, 'answer-pool.json', []);
+  const answerPool = await readArray<PoolEntry>(contentDir, 'answer-pool.json', []);
   const problems = authoredProblems(object, names);
   // ponytail: the model is read at save, not when it was rendered; re-preparing it while the tool has the old one
   // loaded records the new bytes. Send the rendered bytes' digest with the save if that race ever bites.
@@ -148,16 +160,19 @@ export async function saveAuthoredObject(
   // Nouns differing only in case or punctuation share a slug; saving one would overwrite the other's assets.
   for (const other of answerPool) {
     if (other.noun === object.noun || !Array.isArray(other.revealStages)) continue;
-    const taken = other.revealStages.flatMap((stage: Json) => (Array.isArray(stage?.assets) ? stage.assets : []));
+    const taken = other.revealStages.flatMap((stage: PoolStage): unknown[] =>
+      Array.isArray(stage?.assets) ? stage.assets : [],
+    );
     if (paths.some((path) => taken.includes(path))) {
       problems.push(
         `Answer Pool object "${object.noun}" would write its Reveal Stage assets over those of "${other.noun}"`,
       );
     }
   }
-  if (problems.length > 0) return problems;
+  // modelBytes is only missing with a problem recorded.
+  if (problems.length > 0 || modelBytes === undefined) return problems;
 
-  const fingerprints = await stageFingerprints(modelBytes!, object.stageCameras);
+  const fingerprints = await stageFingerprints(modelBytes, object.stageCameras);
   await mkdir(join(contentDir, 'assets'), { recursive: true });
   await Promise.all(paths.map((path, index) => writeFile(join(contentDir, path), assets[index])));
 

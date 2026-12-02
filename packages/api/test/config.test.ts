@@ -9,6 +9,9 @@ const env = {
   OBJECTLE_DATABASE_URL: 'postgres://objectle@db.example/objectle',
 };
 
+/** The environment without `name`. */
+const without = (name: keyof typeof env) => Object.fromEntries(Object.entries(env).filter(([key]) => key !== name));
+
 describe('Configuration', () => {
   test('takes the signing key and Launch Date from the environment', () => {
     const config = loadConfig(env);
@@ -18,8 +21,7 @@ describe('Configuration', () => {
   });
 
   test('refuses to start without a signing key', () => {
-    const { OBJECTLE_SIGNING_KEY: _, ...rest } = env;
-    expect(() => loadConfig(rest)).toThrow(/OBJECTLE_SIGNING_KEY/);
+    expect(() => loadConfig(without('OBJECTLE_SIGNING_KEY'))).toThrow(/OBJECTLE_SIGNING_KEY/);
   });
 
   test('refuses a signing key shorter than 32 characters', () => {
@@ -27,8 +29,7 @@ describe('Configuration', () => {
   });
 
   test('refuses to start without a valid Launch Date', () => {
-    const { OBJECTLE_LAUNCH_DATE: _, ...rest } = env;
-    expect(() => loadConfig(rest)).toThrow(/OBJECTLE_LAUNCH_DATE/);
+    expect(() => loadConfig(without('OBJECTLE_LAUNCH_DATE'))).toThrow(/OBJECTLE_LAUNCH_DATE/);
     expect(() => loadConfig({ ...env, OBJECTLE_LAUNCH_DATE: '1 March 2027' })).toThrow(/OBJECTLE_LAUNCH_DATE/);
   });
 
@@ -44,8 +45,7 @@ describe('Configuration', () => {
   });
 
   test('refuses to start without a content directory', () => {
-    const { OBJECTLE_CONTENT_DIR: _, ...rest } = env;
-    expect(() => loadConfig(rest)).toThrow(/OBJECTLE_CONTENT_DIR/);
+    expect(() => loadConfig(without('OBJECTLE_CONTENT_DIR'))).toThrow(/OBJECTLE_CONTENT_DIR/);
   });
 
   test('takes the Result counters’ Postgres connection string from the environment', () => {
@@ -53,8 +53,7 @@ describe('Configuration', () => {
   });
 
   test('refuses to start without a Postgres connection string, rather than keep Result counters per replica', () => {
-    const { OBJECTLE_DATABASE_URL: _, ...rest } = env;
-    expect(() => loadConfig(rest)).toThrow(/OBJECTLE_DATABASE_URL/);
+    expect(() => loadConfig(without('OBJECTLE_DATABASE_URL'))).toThrow(/OBJECTLE_DATABASE_URL/);
   });
 
   test('listens on PORT, 8080 by default, and serves the client from OBJECTLE_CLIENT_DIR if set', () => {

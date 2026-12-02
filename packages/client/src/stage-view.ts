@@ -12,6 +12,7 @@ import {
   type Object3D,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { present } from '@objectle/shared';
 import { normalizeModel } from '@objectle/shared/shader';
 
 let swatch: CanvasRenderingContext2D | undefined;
@@ -22,9 +23,12 @@ let swatch: CanvasRenderingContext2D | undefined;
  * CSS may hold the token as hex or lab() rather than as written.
  */
 function tokenColour(name: string): number {
-  swatch ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', {
-    willReadFrequently: true,
-  })!;
+  swatch ??= present(
+    Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', {
+      willReadFrequently: true,
+    }),
+    'a 2D canvas context',
+  );
   swatch.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name);
   swatch.fillRect(0, 0, 1, 1);
   const [r, g, b] = swatch.getImageData(0, 0, 1, 1).data;

@@ -38,12 +38,12 @@ describe('distributionRows', () => {
   it('marks the Reveal Stage the player solved at', () => {
     const rows = distributionRows(distribution, { solved: true, revealStage: 6 });
     expect(rows.filter(({ isPlayer }) => isPlayer).map(({ label }) => label)).toEqual(['Stage 6']);
-    expect(rows[5]!.accessibleLabel).toBe('Solved at Reveal Stage 6: 1 player, your Result');
+    expect(rows[5].accessibleLabel).toBe('Solved at Reveal Stage 6: 1 player, your Result');
   });
 
   it('marks Not solved when the player did not solve it', () => {
     const rows = distributionRows(distribution, { solved: false });
     expect(rows.filter(({ isPlayer }) => isPlayer).map(({ label }) => label)).toEqual(['Not solved']);
-    expect(rows[6]!.accessibleLabel).toBe('Not solved: 3 players, your Result');
+    expect(rows[6].accessibleLabel).toBe('Not solved: 3 players, your Result');
   });
 });

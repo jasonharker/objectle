@@ -64,7 +64,7 @@ export async function loadContent(
   dir: string,
   { activePuzzleNumber = -Infinity, launchDate }: { activePuzzleNumber?: number; launchDate?: string } = {},
 ): Promise<Content> {
-  const bundle: ContentBundle = JSON.parse(await readFile(join(dir, 'bundle.json'), 'utf8'));
+  const bundle = JSON.parse(await readFile(join(dir, 'bundle.json'), 'utf8')) as ContentBundle;
 
   const problems: string[] = [];
   if (launchDate !== undefined && bundle.launchDate !== launchDate) {
@@ -84,8 +84,9 @@ export async function loadContent(
         for (const problem of stageAssetProblems(index + 1, bytes)) {
           problems.push(`Answer Pool noun "${entry.noun}" Reveal Stage ${index + 1} asset ${path} ${problem}`);
         }
-        if (!assetsByPath.has(path)) assetsByPath.set(path, asset(file, bytes));
-        assets.push(assetsByPath.get(path)!);
+        const indexed = assetsByPath.get(path) ?? asset(file, bytes);
+        assetsByPath.set(path, indexed);
+        assets.push(indexed);
       }
       stages.push(assets);
     }

@@ -17,12 +17,21 @@ import { caddy, caddyModel, labelV } from './fixture-model.ts';
 const authoringCli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 const curationCli = fileURLToPath(new URL('../../curation/src/cli.ts', import.meta.url));
 
+// Content is JSON written by hand, so tests edit it as loose objects.
+/* eslint-disable
+  @typescript-eslint/no-explicit-any,
+  @typescript-eslint/no-unsafe-argument,
+  @typescript-eslint/no-unsafe-assignment,
+  @typescript-eslint/no-unsafe-call,
+  @typescript-eslint/no-unsafe-member-access,
+  @typescript-eslint/no-unsafe-return
+  -- they break it field by field on purpose, which a type would forbid */
 type Json = any;
 
 function run(cli: string, args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     execFile(process.execPath, [cli, ...args], (error, stdout, stderr) => {
-      resolve({ code: error ? ((error.code as number) ?? 1) : 0, stdout, stderr });
+      resolve({ code: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout, stderr });
     });
   });
 }
@@ -95,7 +104,9 @@ describe.skipIf(chromiumPath() === undefined)(
       expect(entry.revealStages).toHaveLength(6);
       expect(entry.revealStages.slice(0, 5).map((stage: Json) => stage.stageCamera)).toEqual(Object.values(fair));
       const assets = await Promise.all(entry.revealStages.map((stage: Json) => readFile(join(dir, stage.assets[0]))));
-      assets.forEach((bytes, index) => expect(stageAssetProblems(index + 1, bytes)).toEqual([]));
+      assets.forEach((bytes, index) => {
+        expect(stageAssetProblems(index + 1, bytes)).toEqual([]);
+      });
       expect(new Set(assets.map((bytes) => bytes.toString('base64'))).size).toBe(6);
 
       // Stage 6 carries the stage-5 Stage Camera, so free orbit starts from the stage-5 view (ADR-0006).

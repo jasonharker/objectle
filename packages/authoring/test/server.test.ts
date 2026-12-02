@@ -9,7 +9,7 @@ import { startAuthoringServer } from '../src/server.ts';
 
 let dir: string;
 let url: string;
-let close: () => Promise<void>;
+let close: (() => Promise<void>) | undefined;
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'objectle-authoring-server-'));
   await writeFile(join(dir, 'guess-vocabulary.json'), JSON.stringify([{ name: 'teapot', model: 'models/teapot.glb' }]));
@@ -29,7 +29,9 @@ describe('the authoring server’s save endpoint', () => {
   test('accepts JSON from the tool’s own page', async () => {
     const response = await save({ origin: new URL(url).origin, 'content-type': 'application/json' });
     expect(response.status).toBe(200);
-    expect((await response.json()).problems.join('\n')).toContain('kettle is not in the Guess Vocabulary');
+    expect(((await response.json()) as { problems: string[] }).problems.join('\n')).toContain(
+      'kettle is not in the Guess Vocabulary',
+    );
   });
 
   test.each([

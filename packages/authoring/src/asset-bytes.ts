@@ -56,7 +56,9 @@ function scrub(value: unknown): unknown {
 export function scrubbedGlb(glb: Uint8Array): Uint8Array {
   const view = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
   const jsonLength = view.getUint32(12, true);
-  const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLength)));
+  const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLength))) as {
+    asset: { generator?: string; copyright?: string };
+  };
   delete json.asset.generator;
   delete json.asset.copyright;
   const text = new TextEncoder().encode(JSON.stringify(scrub(json)));

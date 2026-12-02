@@ -37,7 +37,9 @@ export async function postgresResultCounters(
   const pool = new pg.Pool({ connectionString });
   // An idle connection dropped by the server would otherwise crash the API;
   // the next query reconnects, and a request that fails meanwhile gets a 500.
-  pool.on('error', (error) => console.error('Result counters: idle Postgres connection failed:', error.message));
+  pool.on('error', (error) => {
+    console.error('Result counters: idle Postgres connection failed:', error.message);
+  });
   try {
     await pool.query(createTable);
   } catch (error) {

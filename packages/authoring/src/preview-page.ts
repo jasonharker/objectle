@@ -3,6 +3,7 @@
 // game's own stylesheet, markup and drawing code (stage-view.ts and
 // model-loader.ts), fed the rendered assets instead of the API's.
 import '@objectle/client/style.css';
+import { present } from '@objectle/shared';
 import { loadModel } from '@objectle/client/model-loader';
 import { drawStage } from '@objectle/client/stage-view';
 
@@ -20,8 +21,8 @@ declare global {
   }
 }
 
-const stage = document.querySelector('#stage')!;
-const label = document.querySelector('#reveal-stage')!;
+const stage = present(document.querySelector('#stage'), '#stage');
+const label = present(document.querySelector('#reveal-stage'), '#reveal-stage');
 let dispose = () => {};
 let draw = 0;
 

@@ -38,10 +38,10 @@ async function callApi<T>(fetchFn: typeof fetch, url: string, body?: GameRequest
   }
   if (response.status >= 500) throw new Error(outageMessage);
   if (!response.ok) {
-    const refusal: Partial<ErrorResponse> = await response.json().catch(() => ({}));
+    const refusal = (await response.json().catch(() => ({}))) as Partial<ErrorResponse>;
     throw new RefusedError(response.status, refusal.error ?? `The game service answered ${response.status}`);
   }
-  return response.json();
+  return (await response.json()) as T;
 }
 
 /** Start today's game, or resume the stored one, and keep its Play Token locally. */

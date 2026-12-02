@@ -19,6 +19,11 @@ const prepareCli = fileURLToPath(new URL('../src/prepare-cli.ts', import.meta.ur
 const buildCli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 
 // Curation input is JSON written by hand, so tests edit it as loose objects.
+/* eslint-disable
+  @typescript-eslint/no-explicit-any,
+  @typescript-eslint/no-unsafe-argument,
+  @typescript-eslint/no-unsafe-assignment
+  -- they break it field by field on purpose, which a type would forbid */
 type Json = any;
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
@@ -224,7 +229,7 @@ describe('A prepared model', () => {
     expect(result.status, result.stderr).toBe(0);
 
     const bytes = await readFile(join(dir, 'models/teapot.glb'));
-    const model = await loadModel((async () => new Response(bytes)) as unknown as typeof fetch, '/models/teapot.glb');
+    const model = await loadModel(() => Promise.resolve(new Response(bytes)), '/models/teapot.glb');
     const bounds = new Box3().setFromObject(model);
     const size = bounds.getSize(new Vector3());
     // Scaled uniformly so the longest dimension is the Size: the source's
@@ -336,7 +341,7 @@ describe('Asset preparation refuses', () => {
 
   test.each(['author', 'source', 'license'])('a noun whose Credit has no %s', async (field) => {
     const { credit } = teapot();
-    delete credit[field];
+    Reflect.deleteProperty(credit, field);
     expect(await refused([teapot({ credit })])).toContain(
       `Guess Vocabulary noun "teapot" has a Credit with no ${field}`,
     );

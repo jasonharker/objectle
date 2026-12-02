@@ -13,6 +13,14 @@ import { renderCodeVersion, renderSettings, stageFingerprints } from '@objectle/
 const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 
 // Curation input is JSON written by hand, so tests edit it as loose objects.
+/* eslint-disable
+  @typescript-eslint/no-explicit-any,
+  @typescript-eslint/no-unsafe-argument,
+  @typescript-eslint/no-unsafe-assignment,
+  @typescript-eslint/no-unsafe-call,
+  @typescript-eslint/no-unsafe-member-access,
+  @typescript-eslint/no-unsafe-return
+  -- they break it field by field on purpose, which a type would forbid */
 type Json = any;
 
 interface ContentInput {
@@ -219,7 +227,7 @@ async function curate(
 }
 
 async function readBundle(bundleDir: string): Promise<ContentBundle> {
-  return JSON.parse(await readFile(join(bundleDir, 'bundle.json'), 'utf8'));
+  return JSON.parse(await readFile(join(bundleDir, 'bundle.json'), 'utf8')) as ContentBundle;
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -344,9 +352,9 @@ describe.concurrent('A valid content directory', () => {
 
   test('without a content and a bundle directory, prints its usage', async () => {
     const run = await new Promise<{ status: number; stderr: string }>((resolve) => {
-      execFile(process.execPath, [cli], (error, _stdout, stderr) =>
-        resolve({ status: Number(error?.code ?? 0), stderr }),
-      );
+      execFile(process.execPath, [cli], (error, _stdout, stderr) => {
+        resolve({ status: Number(error?.code ?? 0), stderr });
+      });
     });
     expect(run.status).toBe(2);
     expect(run.stderr).toMatch(/usage/i);
@@ -372,7 +380,7 @@ describe.concurrent('A Guess Vocabulary noun', () => {
     ['naturalOrMade', 'natural vs. made'],
     ['primaryMaterial', 'Primary Material'],
   ])('without the %s Attribute fails, naming the noun and the Attribute', async (field, attribute) => {
-    expect(await problems((content) => delete find(content, 'teapot')[field])).toContain(
+    expect(await problems((content) => Reflect.deleteProperty(find(content, 'teapot'), field))).toContain(
       `"teapot" has no ${attribute}`,
     );
   });
@@ -404,7 +412,7 @@ describe.concurrent('A Guess Vocabulary noun', () => {
   });
 
   test.each(['author', 'source', 'license'])('with a Credit missing its %s fails, naming the noun', async (field) => {
-    expect(await problems((content) => delete find(content, 'pinecone').credit[field])).toContain(
+    expect(await problems((content) => Reflect.deleteProperty(find(content, 'pinecone').credit, field))).toContain(
       `"pinecone" has a Credit with no ${field}`,
     );
   });
@@ -656,9 +664,9 @@ describe.concurrent('The previous bundle (ADR-0008)', () => {
           ? await curate(dir, { bundleDir, previousBundle: 'none' })
           : await new Promise<Run>((resolve) => {
               const args = ['--launch-date', launchDate, '--previous-bundle', published(dir), '--first-publish'];
-              execFile(process.execPath, [cli, ...args, dir, bundleDir], (error, stdout, stderr) =>
-                resolve({ status: Number(error?.code ?? 0), stdout, stderr, bundleDir }),
-              );
+              execFile(process.execPath, [cli, ...args, dir, bundleDir], (error, stdout, stderr) => {
+                resolve({ status: Number(error?.code ?? 0), stdout, stderr, bundleDir });
+              });
             });
       expect(run.status).toBe(2);
       expect(run.stderr).toMatch(/usage/i);

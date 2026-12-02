@@ -27,7 +27,9 @@ async function buildFixture(launchDate: string): Promise<string> {
   const bundleDir = join(dir, 'bundle');
   // The fixture's previously published bundle, as if published for this
   // Launch Date: the build refuses one built for another.
-  const published = JSON.parse(await readFile(new URL('./fixture/published/bundle.json', import.meta.url), 'utf8'));
+  const published = JSON.parse(
+    await readFile(new URL('./fixture/published/bundle.json', import.meta.url), 'utf8'),
+  ) as Record<string, unknown>;
   await mkdir(join(dir, 'published'));
   await writeFile(join(dir, 'published', 'bundle.json'), JSON.stringify({ ...published, launchDate }));
   // Built on its Launch Date, which keeps the short Schedule of the fixture's

@@ -31,7 +31,7 @@ import { constants, copyFile, mkdir, readdir, readFile, stat, writeFile } from '
 import { dirname, join, posix } from 'node:path';
 import { parseArgs } from 'node:util';
 import { gunzipSync } from 'node:zlib';
-import type { ScheduleEntry } from '@objectle/shared';
+import { present, type ScheduleEntry } from '@objectle/shared';
 import { staysInside } from './build.ts';
 import { dayOf, pacificDateAt, puzzleNumberAt } from '@objectle/shared/calendar';
 
@@ -54,9 +54,10 @@ const imagePattern =
   /^([\w.-]+(?::\d+)?)\/([a-z0-9]+(?:[._/-][a-z0-9]+)*)(?::([\w][\w.-]{0,127})|@(sha256:[0-9a-f]{64}))$/;
 
 class Problem extends Error {}
-const fail = (message: string): never => {
+// A declaration, not an arrow, so `if (...) fail(...)` narrows what follows.
+function fail(message: string): never {
   throw new Problem(message);
-};
+}
 
 interface ReadBack {
   launchDate: string;
@@ -69,23 +70,24 @@ interface ReadBack {
 // ponytail: line-based, not a YAML parser; it reads the two lines the GitOps
 // repo's objectle Deployment has always written this way.
 async function readBack(file: string): Promise<ReadBack> {
-  const lines = (await readFile(file, 'utf8').catch((error) => fail(`${file} can't be read: ${error.message}`))).split(
-    '\n',
-  );
+  const lines = (
+    await readFile(file, 'utf8').catch((error: unknown) => fail(`${file} can't be read: ${(error as Error).message}`))
+  ).split('\n');
   const at = lines.findIndex((line) => /^\s*- name: OBJECTLE_LAUNCH_DATE\s*$/.test(line));
   if (at === -1) fail(`${file} sets no OBJECTLE_LAUNCH_DATE`);
   const launchDate = /^\s*value:\s*(["']?)([^"'\s]*)\1\s*$/.exec(lines[at + 1] ?? '')?.[2];
-  if (dayOf(launchDate) === undefined) fail(`${file} has an OBJECTLE_LAUNCH_DATE that is not a YYYY-MM-DD date`);
+  if (launchDate === undefined || dayOf(launchDate) === undefined)
+    fail(`${file} has an OBJECTLE_LAUNCH_DATE that is not a YYYY-MM-DD date`);
 
   const markers = lines.filter((line) => line.trimEnd().endsWith(marker));
   if (markers.length > 1) fail(`${file} has more than one content image marker`);
-  const [markerLine] = markers;
-  if (markerLine === undefined) return { launchDate: launchDate! };
+  const markerLine = markers.at(0);
+  if (markerLine === undefined) return { launchDate };
   const reference = /^\s*reference:\s*(\S+)\s+#/.exec(markerLine)?.[1] ?? '';
   const image = imagePattern.exec(reference);
   if (!image)
     fail(`${file} has a content image marker naming ${JSON.stringify(reference)}, which is not an image reference`);
-  return { launchDate: launchDate!, contentImage: image![3] === pendingTag ? undefined : reference, markerLine };
+  return { launchDate, contentImage: image[3] === pendingTag ? undefined : reference, markerLine };
 }
 
 const manifestTypes = [
@@ -94,9 +96,11 @@ const manifestTypes = [
 ];
 
 async function request(method: string, url: string, headers: Record<string, string> = {}): Promise<Response> {
-  return fetch(url, { method, headers }).catch((error) =>
-    fail(`${url} can't be reached: ${error.cause?.message ?? error.message}`),
-  );
+  return fetch(url, { method, headers }).catch((error: unknown) => {
+    // fetch's TypeError carries the network error as its cause.
+    const { cause, message } = error as Error;
+    return fail(`${url} can't be reached: ${(cause as Error | undefined)?.message ?? message}`);
+  });
 }
 
 async function get(url: string, headers: Record<string, string> = {}): Promise<{ body: Buffer; type: string | null }> {
@@ -123,16 +127,27 @@ function untar(archive: Buffer, name: string): Buffer | undefined {
 }
 
 async function fetchBundle(reference: string, dir: string): Promise<void> {
-  const [, host, repository, tag, digest] = imagePattern.exec(reference)!;
+  const [, host, repository, tag, digest] = present(imagePattern.exec(reference), `image reference ${reference}`);
   const base = `http://${host}/v2/${repository}`;
-  const { body, type } = await get(`${base}/manifests/${tag ?? digest}`, { accept: manifestTypes.join(', ') });
-  const manifest = JSON.parse(body.toString('utf8'));
+  // An unmatched group is undefined, whatever RegExpExecArray's type says.
+  const { body, type } = await get(`${base}/manifests/${(tag as string | undefined) ?? digest}`, {
+    accept: manifestTypes.join(', '),
+  });
+  const { mediaType: ownType, layers } = JSON.parse(body.toString('utf8')) as { mediaType?: unknown; layers?: unknown };
   // An OCI manifest's mediaType is optional; the registry's Content-Type names it then.
-  const mediaType = manifest.mediaType ?? type?.split(';')[0].trim();
-  if (!manifestTypes.includes(mediaType) || !Array.isArray(manifest.layers) || manifest.layers.length === 0) {
-    fail(`${reference} is not a single image with layers (its manifest is ${mediaType ?? 'untyped'})`);
+  const mediaType = ownType ?? type?.split(';')[0].trim();
+  if (
+    typeof mediaType !== 'string' ||
+    !manifestTypes.includes(mediaType) ||
+    !Array.isArray(layers) ||
+    layers.length === 0
+  ) {
+    fail(
+      `${reference} is not a single image with layers (its manifest is ${typeof mediaType === 'string' ? mediaType : 'untyped'})`,
+    );
   }
-  const top: string = manifest.layers.at(-1).digest;
+  const top = (layers.at(-1) as { digest?: unknown }).digest;
+  if (typeof top !== 'string') fail(`${reference}'s top layer has no digest`);
   const { body: blob } = await get(`${base}/blobs/${top}`);
   if (`sha256:${createHash('sha256').update(blob).digest('hex')}` !== top) {
     fail(`${reference}'s top layer does not match its digest ${top}`);
@@ -143,13 +158,21 @@ async function fetchBundle(reference: string, dir: string): Promise<void> {
   await writeFile(join(dir, 'bundle.json'), bundle);
 }
 
+/** The parts of a bundle.json publishing reads; each is checked where it is read. */
+type LooseBundle = {
+  launchDate?: unknown;
+  schedule?: unknown;
+  guessVocabulary?: { name: string; model: unknown }[];
+  answerPool?: { noun: string; revealStages?: { assets?: unknown[] }[] }[];
+} | null;
+
 /** A built content bundle directory's bundle.json, as written and parsed. */
-async function readBundle(dir: string): Promise<{ text: string; bundle: any }> {
+async function readBundle(dir: string): Promise<{ text: string; bundle: LooseBundle }> {
   const text = await readFile(join(dir, 'bundle.json'), 'utf8').catch(() =>
     fail(`${dir} has no bundle.json, so it is not a built content bundle`),
   );
   try {
-    return { text, bundle: JSON.parse(text) };
+    return { text, bundle: JSON.parse(text) as LooseBundle };
   } catch {
     return fail(`${dir}/bundle.json is not JSON`);
   }
@@ -167,10 +190,10 @@ async function imageContext(bundleDir: string, contextDir: string): Promise<void
   const add = (path: unknown, noun: string) => {
     if (typeof path !== 'string' || !staysInside(path))
       fail(`bundle.json names ${JSON.stringify(path)}, which is not a bundle file`);
-    if (!shards.has(path as string)) shards.set(path as string, shardOf(noun));
+    if (!shards.has(path)) shards.set(path, shardOf(noun));
   };
-  for (const { name, model } of bundle.guessVocabulary ?? []) add(model, name);
-  for (const { noun, revealStages } of bundle.answerPool ?? []) {
+  for (const { name, model } of bundle?.guessVocabulary ?? []) add(model, name);
+  for (const { noun, revealStages } of bundle?.answerPool ?? []) {
     for (const { assets } of revealStages ?? []) for (const asset of assets ?? []) add(asset, noun);
   }
   // Every file is checked before any is copied, so a failure leaves no half-filled context.
@@ -220,7 +243,7 @@ async function deploy(file: string, image: string, now: Date, dryRun: boolean): 
     );
   }
   if (markerLine === undefined) fail(`${file} has no content image marker line (${marker}) to rewrite`);
-  const line = markerLine!.replace(/reference:\s*\S+/, `reference: ${image}`);
+  const line = markerLine.replace(/reference:\s*\S+/, `reference: ${image}`);
   const message = `🚀 Deploy ${image.slice(image.lastIndexOf('/') + 1)}`;
   if (dryRun) {
     console.log(`dry run: would rewrite the content image marker line in ${file} to\n${line}`);
@@ -242,12 +265,14 @@ async function deploy(file: string, image: string, now: Date, dryRun: boolean): 
 /** A bundle directory's Launch Date and Schedule, as noun by Puzzle Number. */
 async function readSchedule(dir: string): Promise<{ launchDate: string; nouns: Map<number, string> }> {
   const { bundle } = await readBundle(dir);
-  if (dayOf(bundle?.launchDate) === undefined || !Array.isArray(bundle.schedule)) {
+  const launchDate = bundle?.launchDate;
+  const schedule = bundle?.schedule;
+  if (typeof launchDate !== 'string' || dayOf(launchDate) === undefined || !Array.isArray(schedule)) {
     fail(`${dir}/bundle.json has no Launch Date or no Schedule`);
   }
   return {
-    launchDate: bundle.launchDate,
-    nouns: new Map(bundle.schedule.map(({ puzzleNumber, noun }: ScheduleEntry) => [puzzleNumber, noun])),
+    launchDate,
+    nouns: new Map((schedule as ScheduleEntry[]).map(({ puzzleNumber, noun }) => [puzzleNumber, noun])),
   };
 }
 
@@ -299,12 +324,13 @@ const publishTag = /^[0-9a-f]{8}-(\d+)$/;
 
 /** Content image retention: keep the deployed image, newer publishes and the five images before it; delete the rest. */
 async function retain(reference: string, dryRun: boolean): Promise<void> {
-  const [, host, repository, deployedTag] = imagePattern.exec(reference)!;
+  const [, host, repository, deployedTag] = present(imagePattern.exec(reference), `image reference ${reference}`);
   if (repository !== contentRepository)
     fail(`retention touches only the ${contentRepository} repository, not ${repository}`);
   const base = `http://${host}/v2/${repository}`;
   const { body } = await get(`${base}/tags/list`);
-  const tags: string[] = JSON.parse(body.toString('utf8')).tags ?? [];
+  // A registry lists an emptied repository's tags as null.
+  const tags = (JSON.parse(body.toString('utf8')) as { tags: string[] | null }).tags ?? [];
   if (!tags.includes(deployedTag)) fail(`${reference} is not in the registry; deleting nothing`);
 
   const digestOf = async (tag: string): Promise<string> => {
@@ -312,7 +338,7 @@ async function retain(reference: string, dryRun: boolean): Promise<void> {
     const digest = response.headers.get('docker-content-digest');
     if (!response.ok || digest === null)
       fail(`${repository}:${tag} answered ${response.status} with no manifest digest`);
-    return digest!;
+    return digest;
   };
   const digests = new Map<string, string>();
   for (const tag of tags) digests.set(tag, await digestOf(tag));
@@ -327,10 +353,10 @@ async function retain(reference: string, dryRun: boolean): Promise<void> {
     else if (!(build(tag) < deployedBuild)) reasons.set(tag, 'newer than the deployed image');
   }
   const older = tags.filter((tag) => !reasons.has(tag)).sort((a, b) => build(b) - build(a));
-  const kept = new Set([...reasons.keys()].map((tag) => digests.get(tag)!));
+  const kept = new Set([...reasons.keys()].map((tag) => present(digests.get(tag), tag)));
   let before = 0;
   for (const tag of older) {
-    const digest = digests.get(tag)!;
+    const digest = present(digests.get(tag), tag);
     if (kept.has(digest)) {
       reasons.set(tag, 'the same image as a kept tag');
     } else if (before < keptBefore) {
@@ -356,7 +382,7 @@ async function retain(reference: string, dryRun: boolean): Promise<void> {
   // One delete per digest: the registry removes every tag that names it.
   const deleted = new Set<string>();
   for (const tag of doomed) {
-    const digest = digests.get(tag)!;
+    const digest = present(digests.get(tag), tag);
     if (!deleted.has(digest)) {
       const response = await request('DELETE', `${base}/manifests/${digest}`);
       if (response.status !== 202 && response.status !== 404) {
@@ -367,7 +393,8 @@ async function retain(reference: string, dryRun: boolean): Promise<void> {
     console.log(`deleted ${repository}:${tag} (${digest})`);
   }
   // Read the registry back: the deleted tags are gone and every kept tag still names its image.
-  const left: string[] = JSON.parse((await get(`${base}/tags/list`)).body.toString('utf8')).tags ?? [];
+  const left =
+    (JSON.parse((await get(`${base}/tags/list`)).body.toString('utf8')) as { tags: string[] | null }).tags ?? [];
   const lingering = doomed.filter((tag) => left.includes(tag));
   if (lingering.length > 0)
     fail(`the registry still lists ${lingering.map((tag) => `${repository}:${tag}`).join(', ')}`);

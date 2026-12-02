@@ -209,3 +209,13 @@ export interface CreditsResponse {
 export interface ErrorResponse {
   error: string;
 }
+
+/**
+ * `value`, which an invariant says is there: content the loader validated, an
+ * element the page always has. Throws naming `what` if it is not, rather than
+ * carrying `undefined` on.
+ */
+export function present<T>(value: T | null | undefined, what: string): T {
+  if (value === undefined || value === null) throw new Error(`${what} is missing`);
+  return value;
+}
