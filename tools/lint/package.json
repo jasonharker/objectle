@@ -1,0 +1,14 @@
+{
+  "name": "@objectle/lint",
+  "private": true,
+  "type": "module",
+  "//": "The JS-side analyzers for tools/lint.sh, in their own package so typescript-eslint gets TypeScript 6: TypeScript 7 (the root's) no longer ships the compiler API it needs. Never deployed.",
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.15.0",
+    "markdownlint-cli2": "0.24.2",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

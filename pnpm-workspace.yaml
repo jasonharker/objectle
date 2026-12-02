@@ -1,2 +1,8 @@
 packages:
   - packages/*
+  - tools/lint
+# Supply-chain guards: wait a week for new versions, refuse a version with weaker
+# provenance than its predecessor, and take transitive deps from the registry only.
+minimumReleaseAge: 10080
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
