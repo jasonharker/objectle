@@ -84,7 +84,10 @@ export function buildApp({
   const publicAssetId = (puzzleNumber: number, { id }: BundledAsset) =>
     createHmac('sha256', assetIdKey).update(`${puzzleNumber} ${id}`).digest('hex');
   const stageAssets = (puzzleNumber: number, assets: BundledAsset[]): StageAsset[] =>
-    assets.map((asset) => ({ url: `/api/stage-assets/${publicAssetId(puzzleNumber, asset)}`, mediaType: asset.mediaType }));
+    assets.map((asset) => ({
+      url: `/api/stage-assets/${publicAssetId(puzzleNumber, asset)}`,
+      mediaType: asset.mediaType,
+    }));
 
   /**
    * The progress a Play Token records, or undefined if it is not valid. A
@@ -246,7 +249,11 @@ export function buildApp({
  * clock on every scrape; before launch it counts from Puzzle Number 1, and
  * once the Schedule has run out it is zero or negative.
  */
-export function buildMetricsApp({ clock, launchDate, content }: Pick<Dependencies, 'clock' | 'launchDate' | 'content'>) {
+export function buildMetricsApp({
+  clock,
+  launchDate,
+  content,
+}: Pick<Dependencies, 'clock' | 'launchDate' | 'content'>) {
   const app = Fastify();
   const scheduled = new Set(content.bundle.schedule.map(({ puzzleNumber }) => puzzleNumber));
 

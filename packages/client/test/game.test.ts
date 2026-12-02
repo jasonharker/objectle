@@ -153,7 +153,14 @@ test('Reveal Stages 1–5 are images; stage 6 is a model with its Stage Camera a
     ...Array(5).fill(['image/webp']),
     [modelMediaType],
   ]);
-  expect(games.map(dailyObjectModel)).toEqual([undefined, undefined, undefined, undefined, undefined, games[5].stageAssets[0].url]);
+  expect(games.map(dailyObjectModel)).toEqual([
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    games[5].stageAssets[0].url,
+  ]);
   expect(games[5].firstLetter).toBe('p');
   const model = await loadModel(fetch, dailyObjectModel(games[5])!);
   expect(model.getObjectByProperty('isCamera', true)).toBeDefined();

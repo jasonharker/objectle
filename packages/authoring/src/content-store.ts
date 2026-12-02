@@ -84,7 +84,9 @@ function authoredProblems({ noun, difficultyRating, stageCameras, textMarks }: A
   if (!names.has(noun)) problems.push(`${noun} is not in the Guess Vocabulary`);
   if (difficultyRating === undefined || difficultyRating === null) problems.push(`${label} has no Difficulty Rating`);
   else if (!difficultyRatings.includes(difficultyRating)) {
-    problems.push(`${label} has Difficulty Rating ${JSON.stringify(difficultyRating)}, which is not easy, medium or hard`);
+    problems.push(
+      `${label} has Difficulty Rating ${JSON.stringify(difficultyRating)}, which is not easy, medium or hard`,
+    );
   }
   if (!Array.isArray(stageCameras) || stageCameras.length !== stageCameraCount) {
     problems.push(`${label} needs a Stage Camera for each of Reveal Stages 1-${stageCameraCount}`);
@@ -123,7 +125,8 @@ export async function saveAuthoredObject(
   // ponytail: the model is read at save, not when it was rendered; re-preparing it while the tool has the old one
   // loaded records the new bytes. Send the rendered bytes' digest with the save if that race ever bites.
   const modelPath = vocabulary.find(({ name }) => name === object.noun)?.model;
-  const modelBytes = modelPath === undefined ? undefined : await readFile(join(contentDir, modelPath)).catch(() => undefined);
+  const modelBytes =
+    modelPath === undefined ? undefined : await readFile(join(contentDir, modelPath)).catch(() => undefined);
   if (modelBytes === undefined) {
     problems.push(
       modelPath === undefined
@@ -132,19 +135,24 @@ export async function saveAuthoredObject(
     );
   }
   const assets = [...images, model].map((bytes) => Buffer.from(bytes));
-  if (assets.length !== revealStageCount) problems.push(`there are ${assets.length} Reveal Stage assets, not ${revealStageCount}`);
+  if (assets.length !== revealStageCount)
+    problems.push(`there are ${assets.length} Reveal Stage assets, not ${revealStageCount}`);
   assets.forEach((bytes, index) => {
     for (const problem of stageAssetProblems(index + 1, bytes)) {
       problems.push(`the rendered asset of Reveal Stage ${index + 1} ${problem}`);
     }
   });
-  const paths = assets.map((_, index) => `assets/${slug(object.noun)}-stage-${index + 1}.${index < stageCameraCount ? 'webp' : 'glb'}`);
+  const paths = assets.map(
+    (_, index) => `assets/${slug(object.noun)}-stage-${index + 1}.${index < stageCameraCount ? 'webp' : 'glb'}`,
+  );
   // Nouns differing only in case or punctuation share a slug; saving one would overwrite the other's assets.
   for (const other of answerPool) {
     if (other.noun === object.noun || !Array.isArray(other.revealStages)) continue;
     const taken = other.revealStages.flatMap((stage: Json) => (Array.isArray(stage?.assets) ? stage.assets : []));
     if (paths.some((path) => taken.includes(path))) {
-      problems.push(`Answer Pool object "${object.noun}" would write its Reveal Stage assets over those of "${other.noun}"`);
+      problems.push(
+        `Answer Pool object "${object.noun}" would write its Reveal Stage assets over those of "${other.noun}"`,
+      );
     }
   }
   if (problems.length > 0) return problems;

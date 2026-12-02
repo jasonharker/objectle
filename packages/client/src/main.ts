@@ -102,7 +102,8 @@ function render(game: GameResponse) {
     ...game.guesses.map((name) => guessRow(name, game.wrongGuesses.find(({ guess }) => guess === name)?.feedback)),
   );
   const modelUrl = dailyObjectModel(game);
-  if (`${game.wrongGuesses.length} ${modelUrl}` !== drawnGhosts) drawGhosts(game.wrongGuesses, modelUrl).catch(showError);
+  if (`${game.wrongGuesses.length} ${modelUrl}` !== drawnGhosts)
+    drawGhosts(game.wrongGuesses, modelUrl).catch(showError);
   guessForm.hidden = game.result !== null;
   if (game.result === null) {
     message.textContent = rolledOver ? `A new Puzzle Number has started: #${game.puzzleNumber}.` : '';

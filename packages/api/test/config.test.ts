@@ -65,9 +65,12 @@ describe('Configuration', () => {
     });
   });
 
-  test.each(['', ' ', '8080.5', '80a', '0x50', '-1', '0', '65536', '1e3'])('refuses a PORT that is not a TCP port (%j)', (port) => {
-    expect(() => loadConfig({ ...env, PORT: port })).toThrow(/PORT/);
-  });
+  test.each(['', ' ', '8080.5', '80a', '0x50', '-1', '0', '65536', '1e3'])(
+    'refuses a PORT that is not a TCP port (%j)',
+    (port) => {
+      expect(() => loadConfig({ ...env, PORT: port })).toThrow(/PORT/);
+    },
+  );
 
   test('serves metrics on OBJECTLE_METRICS_PORT, 9464 by default', () => {
     expect(loadConfig(env).metricsPort).toBe(9464);

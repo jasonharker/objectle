@@ -68,7 +68,9 @@ export async function loadContent(
 
   const problems: string[] = [];
   if (launchDate !== undefined && bundle.launchDate !== launchDate) {
-    problems.push(`the bundle is built for Launch Date ${bundle.launchDate}, not the configured Launch Date ${launchDate}`);
+    problems.push(
+      `the bundle is built for Launch Date ${bundle.launchDate}, not the configured Launch Date ${launchDate}`,
+    );
   }
   const assetsByPath = new Map<string, StageAsset>();
   const stagesByNoun = new Map<string, StageAsset[][]>();
@@ -110,7 +112,8 @@ export async function loadContent(
       );
     }
     for (const [index, stage] of entry.revealStages.entries()) {
-      if (stage.assets.length === 0) problems.push(`Answer Pool noun "${entry.noun}" Reveal Stage ${index + 1} has no assets`);
+      if (stage.assets.length === 0)
+        problems.push(`Answer Pool noun "${entry.noun}" Reveal Stage ${index + 1} has no assets`);
     }
   }
   for (const { puzzleNumber, noun } of bundle.schedule) {
@@ -127,7 +130,9 @@ export async function loadContent(
     // Ghosts are served with their names, so a stage asset with a model's bytes names the Daily Object (ADR-0006).
     const model = modelPathById.get(id);
     if (model !== undefined) {
-      problems.push(`stage asset ${path} has the same bytes as the Guess Vocabulary model ${model}, which a Ghost would match`);
+      problems.push(
+        `stage asset ${path} has the same bytes as the Guess Vocabulary model ${model}, which a Ghost would match`,
+      );
     }
   }
   if (problems.length > 0) throw new Error(`invalid content bundle in ${dir}:\n${problems.join('\n')}`);

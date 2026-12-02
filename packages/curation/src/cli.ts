@@ -57,7 +57,9 @@ const { problems, notices, upcoming } = await buildContent(contentDir, bundleDir
 });
 if (problems.length > 0) {
   for (const problem of problems) console.error(problem);
-  console.error(`curation build failed: ${problems.length} problem${problems.length === 1 ? '' : 's'} in ${contentDir}`);
+  console.error(
+    `curation build failed: ${problems.length} problem${problems.length === 1 ? '' : 's'} in ${contentDir}`,
+  );
   process.exitCode = 1;
 } else {
   for (const notice of notices) console.log(notice);

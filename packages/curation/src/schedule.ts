@@ -50,7 +50,9 @@ export function planSchedule({ answerPool, pins, previous, active, launchDay, se
   const assigned = new Map<number, ScheduleEntry>();
   for (const entry of previous) {
     const { puzzleNumber, noun, pinned } = entry;
-    const insidePinGap = [...pins].some(([pin, pinNoun]) => pinNoun === noun && Math.abs(pin - puzzleNumber) < repeatGap);
+    const insidePinGap = [...pins].some(
+      ([pin, pinNoun]) => pinNoun === noun && Math.abs(pin - puzzleNumber) < repeatGap,
+    );
     if (puzzleNumber <= active || (!pinned && answerPool.has(noun) && !insidePinGap)) assigned.set(puzzleNumber, entry);
   }
   for (const [puzzleNumber, noun] of pins) assigned.set(puzzleNumber, { puzzleNumber, noun, pinned: true });
@@ -73,7 +75,9 @@ export function planSchedule({ answerPool, pins, previous, active, launchDay, se
     const lastBefore = (noun: string) =>
       Math.max(-Infinity, ...(appearances.get(noun) ?? []).filter((p) => p < puzzleNumber));
     const shuffleKey = (noun: string) =>
-      createHash('sha256').update(JSON.stringify([seed, puzzleNumber, noun])).digest('hex');
+      createHash('sha256')
+        .update(JSON.stringify([seed, puzzleNumber, noun]))
+        .digest('hex');
 
     let choice: { noun: string; rating: DifficultyRating } | undefined;
     for (const rating of fallbacks[aim]) {

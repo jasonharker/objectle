@@ -22,7 +22,8 @@ afterAll(() => close?.());
 
 // Refused for its noun, so an accepted request answers 200 with problems and writes nothing either way.
 const body = JSON.stringify({ object: { noun: 'kettle' }, images: [], model: '' });
-const save = (headers: Record<string, string>) => fetch(new URL('/authoring/save', url), { method: 'POST', headers, body });
+const save = (headers: Record<string, string>) =>
+  fetch(new URL('/authoring/save', url), { method: 'POST', headers, body });
 
 describe('the authoring server’s save endpoint', () => {
   test('accepts JSON from the tool’s own page', async () => {
@@ -32,7 +33,11 @@ describe('the authoring server’s save endpoint', () => {
   });
 
   test.each([
-    ['a cross-origin no-cors text/plain POST', { origin: 'https://example.com', 'content-type': 'text/plain;charset=UTF-8' }, 403],
+    [
+      'a cross-origin no-cors text/plain POST',
+      { origin: 'https://example.com', 'content-type': 'text/plain;charset=UTF-8' },
+      403,
+    ],
     ['a cross-origin JSON POST', { origin: 'https://example.com', 'content-type': 'application/json' }, 403],
     ['a same-origin POST that is not JSON', { 'content-type': 'text/plain;charset=UTF-8' }, 415],
   ])('refuses %s', async (_, headers, status) => {

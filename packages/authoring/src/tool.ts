@@ -34,7 +34,11 @@ const view = $<HTMLCanvasElement>('#view');
 const viewFrame = $<HTMLElement>('#view-frame');
 const markBox = $<HTMLElement>('#mark-box');
 const liveWarning = $('#live-warning');
-const fields = { position: $<HTMLInputElement>('#position'), target: $<HTMLInputElement>('#target'), fov: $<HTMLInputElement>('#fov') };
+const fields = {
+  position: $<HTMLInputElement>('#position'),
+  target: $<HTMLInputElement>('#target'),
+  fov: $<HTMLInputElement>('#fov'),
+};
 const markButton = $<HTMLButtonElement>('#mark-text');
 const showMarks = $<HTMLInputElement>('#show-marks');
 const markCount = $('#mark-count');
@@ -66,7 +70,12 @@ const controls = new OrbitControls(orbitCamera, view);
 const stageList = $('#stages');
 for (const stage of stages) {
   const label = document.createElement('label');
-  const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'stage', value: String(stage), checked: stage === 1 });
+  const input = Object.assign(document.createElement('input'), {
+    type: 'radio',
+    name: 'stage',
+    value: String(stage),
+    checked: stage === 1,
+  });
   input.addEventListener('change', () => chooseStage(stage));
   label.append(input, ` Reveal Stage ${stage}`);
   stageList.append(label);
@@ -81,7 +90,11 @@ const parseVector = (text: string) => {
 
 /** The view the fields describe: the camera "Use this view" records, and the one the live view draws from. */
 function currentView(): StageCamera | undefined {
-  const camera = { position: parseVector(fields.position.value), target: parseVector(fields.target.value), fov: Number(fields.fov.value) };
+  const camera = {
+    position: parseVector(fields.position.value),
+    target: parseVector(fields.target.value),
+    fov: Number(fields.fov.value),
+  };
   return isStageCamera(camera) ? camera : undefined;
 }
 
@@ -123,7 +136,9 @@ $('#camera-fields').addEventListener('submit', (event) => {
 function defaultView(): StageCamera {
   const bounds = boundsOf(model!.scene);
   const fov = 30;
-  const position = bounds.center.clone().add(new Vector3(0, 0.45, 1).setLength(bounds.radius / Math.sin((fov * Math.PI) / 360)));
+  const position = bounds.center
+    .clone()
+    .add(new Vector3(0, 0.45, 1).setLength(bounds.radius / Math.sin((fov * Math.PI) / 360)));
   return { position: position.toArray(), target: bounds.center.toArray(), fov };
 }
 
@@ -150,8 +165,11 @@ function redraw() {
     if (model === undefined || looks === undefined || camera === undefined) return;
     const look = showMarks.checked ? 'text' : revealStage === 6 ? 'surface' : stageLook(revealStage);
     drawFrame(liveRenderer, looks[look], camera, boundsOf(model.scene), view.clientWidth);
-    const problems = revealStage === 6 ? [] : stageCameraProblems(offscreen, model, revealStage, camera, textMarks, liveCheckSize);
-    liveWarning.replaceChildren(...problems.map((problem) => line(`Reveal Stage ${revealStage}: this view ${problem}`)));
+    const problems =
+      revealStage === 6 ? [] : stageCameraProblems(offscreen, model, revealStage, camera, textMarks, liveCheckSize);
+    liveWarning.replaceChildren(
+      ...problems.map((problem) => line(`Reveal Stage ${revealStage}: this view ${problem}`)),
+    );
   });
 }
 
@@ -167,7 +185,10 @@ function changed() {
       const stage = index + 1;
       if (camera === undefined) return line(`Reveal Stage ${stage}: no Stage Camera yet`, 'li');
       const problems = model ? stageCameraProblems(offscreen, model, stage, camera, textMarks, liveCheckSize) : [];
-      return line(`Reveal Stage ${stage}: Stage Camera set${problems.map((problem) => `; it ${problem}`).join('')}`, 'li');
+      return line(
+        `Reveal Stage ${stage}: Stage Camera set${problems.map((problem) => `; it ${problem}`).join('')}`,
+        'li',
+      );
     }),
   );
   redraw();
@@ -261,7 +282,12 @@ function marksUnder(a: Vector2, b: Vector2): TextMark[] {
       const index = model.materialIndex.get(Array.isArray(material) ? material[hit.face!.materialIndex] : material);
       if (index === undefined) continue;
       const [u0, v0, u1, v1] = bounds.get(index) ?? [Infinity, Infinity, -Infinity, -Infinity];
-      bounds.set(index, [Math.min(u0, hit.uv.x), Math.min(v0, hit.uv.y), Math.max(u1, hit.uv.x), Math.max(v1, hit.uv.y)]);
+      bounds.set(index, [
+        Math.min(u0, hit.uv.x),
+        Math.min(v0, hit.uv.y),
+        Math.max(u1, hit.uv.x),
+        Math.max(v1, hit.uv.y),
+      ]);
     }
   }
   return [...bounds].map(([material, uv]) => ({ material, uv: uv.map(round) as TextMark['uv'] }));
@@ -271,7 +297,9 @@ function marksUnder(a: Vector2, b: Vector2): TextMark[] {
 const status = (...lines: string[]) => saveStatus.replaceChildren(...lines.map((text) => line(text, 'li')));
 
 function missingCameras(): string[] {
-  return stageCameras.flatMap((camera, index) => (camera === undefined ? [`Reveal Stage ${index + 1} has no Stage Camera yet`] : []));
+  return stageCameras.flatMap((camera, index) =>
+    camera === undefined ? [`Reveal Stage ${index + 1} has no Stage Camera yet`] : [],
+  );
 }
 
 $('#preview-button').addEventListener('click', async () => {
@@ -281,7 +309,10 @@ $('#preview-button').addEventListener('click', async () => {
   const cameras = stageCameras as StageCamera[];
   const images = [];
   for (const [index, camera] of cameras.entries()) images.push(await stageImage(offscreen, model, index + 1, camera));
-  const assets = [...images.map((bytes) => new Blob([bytes as BlobPart], { type: 'image/webp' })), new Blob([(await stageModel(model, cameras[4])) as BlobPart], { type: 'model/gltf-binary' })];
+  const assets = [
+    ...images.map((bytes) => new Blob([bytes as BlobPart], { type: 'image/webp' })),
+    new Blob([(await stageModel(model, cameras[4])) as BlobPart], { type: 'model/gltf-binary' }),
+  ];
   previewUrls = assets.map((blob) => URL.createObjectURL(blob));
   status('Previewing the rendered Reveal Stages; choose a stage to see it.');
   showPreview();
@@ -357,7 +388,10 @@ content = await (await fetch('/authoring/content')).json();
 const authoredNouns = new Set(content.authored.map((object) => object.noun));
 nounSelect.append(
   ...content.guessVocabulary.map(({ name }) =>
-    Object.assign(document.createElement('option'), { value: name, textContent: authoredNouns.has(name) ? `${name} (authored)` : name }),
+    Object.assign(document.createElement('option'), {
+      value: name,
+      textContent: authoredNouns.has(name) ? `${name} (authored)` : name,
+    }),
   ),
 );
 new ResizeObserver(redraw).observe(view);

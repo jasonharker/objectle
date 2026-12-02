@@ -61,7 +61,8 @@ export interface BuildResult {
 
 type Json = Record<string, unknown>;
 
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isObject = (value: unknown): value is Json =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 const isMissing = (value: unknown) => value === undefined || value === null;
 const oneOf = <T extends string>(set: readonly T[], value: unknown): value is T => set.includes(value as T);
@@ -88,7 +89,9 @@ function staleness(recorded: unknown, current: RenderFingerprint): string | unde
     changed('renderSettings') && 'with other render settings',
     changed('renderCode') && 'by other render code',
   ].filter(Boolean);
-  return what.length === 0 ? undefined : `was rendered ${what.join(', ')}; render it again with the stage-authoring tool`;
+  return what.length === 0
+    ? undefined
+    : `was rendered ${what.join(', ')}; render it again with the stage-authoring tool`;
 }
 
 /** Whether a path names a file inside the content directory, so it lands inside the bundle directory too. */
@@ -177,7 +180,8 @@ export async function buildContent(
   const vocabularyInput = await readInput(contentDir, inputFiles.guessVocabulary, problems);
   const answerPoolInput = await readInput(contentDir, inputFiles.answerPool, problems);
   const pinsInput = await readInput(contentDir, inputFiles.pins, problems);
-  const scheduleInput = previousBundle === undefined ? [] : await readPreviousSchedule(previousBundle, launchDate, problems);
+  const scheduleInput =
+    previousBundle === undefined ? [] : await readPreviousSchedule(previousBundle, launchDate, problems);
 
   /** Every file the bundle names, so each is copied once. */
   const files = new Set<string>();
@@ -240,12 +244,16 @@ export async function buildContent(
 
     if (isMissing(naturalOrMade)) problems.push(`${label} has no natural vs. made`);
     else if (naturalOrMade !== 'natural' && naturalOrMade !== 'made') {
-      problems.push(`${label} has natural vs. made ${JSON.stringify(naturalOrMade)}, which is neither natural nor made`);
+      problems.push(
+        `${label} has natural vs. made ${JSON.stringify(naturalOrMade)}, which is neither natural nor made`,
+      );
     }
 
     if (isMissing(primaryMaterial)) problems.push(`${label} has no Primary Material`);
     else if (!oneOf(primaryMaterials, primaryMaterial)) {
-      problems.push(`${label} has Primary Material ${JSON.stringify(primaryMaterial)}, which is not a Primary Material`);
+      problems.push(
+        `${label} has Primary Material ${JSON.stringify(primaryMaterial)}, which is not a Primary Material`,
+      );
     }
 
     problems.push(...creditProblems(credit, label));
@@ -287,7 +295,10 @@ export async function buildContent(
       const fingerprints =
         model === undefined
           ? undefined
-          : await stageFingerprints(model, revealStages.map((stage) => (isObject(stage) ? stage.stageCamera : undefined)));
+          : await stageFingerprints(
+              model,
+              revealStages.map((stage) => (isObject(stage) ? stage.stageCamera : undefined)),
+            );
       for (const [stageIndex, stage] of revealStages.entries()) {
         const stageLabel = `${label} Reveal Stage ${stageIndex + 1}`;
         const assets: unknown[] = isObject(stage) && Array.isArray(stage.assets) ? stage.assets : [];

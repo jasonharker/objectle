@@ -31,7 +31,9 @@ function toDistribution(rows: CountRow[]): Distribution {
 }
 
 /** Result counters in Postgres, shared by every replica; creates its table if it is missing. */
-export async function postgresResultCounters(connectionString: string): Promise<ResultCounters & { close(): Promise<void> }> {
+export async function postgresResultCounters(
+  connectionString: string,
+): Promise<ResultCounters & { close(): Promise<void> }> {
   const pool = new pg.Pool({ connectionString });
   // An idle connection dropped by the server would otherwise crash the API;
   // the next query reconnects, and a request that fails meanwhile gets a 500.

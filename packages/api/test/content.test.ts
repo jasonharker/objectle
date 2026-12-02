@@ -188,7 +188,11 @@ describe('Reveal Stage asset format (ADR-0006)', () => {
     ['a name', (json: Record<string, any>) => void (json.nodes[0].name = 'Teapot'), /carries a name/],
     ['extras', (json: Record<string, any>) => void (json.meshes[0].extras = { source: 'teapot' }), /carries extras/],
     ['generator metadata', (json: Record<string, any>) => void (json.asset.generator = 'Teapot exporter'), /generator/],
-    ['a copyright notice', (json: Record<string, any>) => void (json.asset.copyright = 'Fixture Author A'), /copyright/],
+    [
+      'a copyright notice',
+      (json: Record<string, any>) => void (json.asset.copyright = 'Fixture Author A'),
+      /copyright/,
+    ],
     [
       'a reference to another file',
       (json: Record<string, any>) => void (json.images = [{ uri: 'teapot-texture.png' }]),

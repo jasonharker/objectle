@@ -56,7 +56,10 @@ function triangles(doc: Document): number {
     .listMeshes()
     .flatMap((mesh) => mesh.listPrimitives())
     .filter((primitive) => primitive.getMode() === 4) // TRIANGLES
-    .reduce((sum, primitive) => sum + (primitive.getIndices() ?? primitive.getAttribute('POSITION')!).getCount() / 3, 0);
+    .reduce(
+      (sum, primitive) => sum + (primitive.getIndices() ?? primitive.getAttribute('POSITION')!).getCount() / 3,
+      0,
+    );
 }
 
 function dimensions(doc: Document): number[] {
@@ -74,7 +77,8 @@ function dropLighting(doc: Document): { dropped: string[]; vertexColoured: numbe
     if (!keptExtensions.has(extension.extensionName)) extension.dispose();
   }
   for (const material of root.listMaterials()) {
-    if (material.getEmissiveTexture() || material.getEmissiveFactor().some((value) => value > 0)) dropped.add('emissive glow');
+    if (material.getEmissiveTexture() || material.getEmissiveFactor().some((value) => value > 0))
+      dropped.add('emissive glow');
     if (material.getOcclusionTexture()) dropped.add('occlusion map');
     material
       .setEmissiveTexture(null)
@@ -154,7 +158,8 @@ export async function prepareModel(contentDir: string, noun: string, source: str
   }
   scene.addChild(whole);
   const longest = Math.max(...dimensions(doc));
-  if (!(Number.isFinite(longest) && longest > 0)) return { problems: [`source model ${source} has no geometry`], report };
+  if (!(Number.isFinite(longest) && longest > 0))
+    return { problems: [`source model ${source} has no geometry`], report };
   const factor = (size as number) / longest;
   whole.setScale([factor, factor, factor]);
 

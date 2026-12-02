@@ -10,7 +10,8 @@ import type {
 
 export const playTokenKey = 'objectle.playToken';
 
-export const outageMessage = 'The game service cannot be reached right now. This is an outage, not your mistake; try again later.';
+export const outageMessage =
+  'The game service cannot be reached right now. This is an outage, not your mistake; try again later.';
 
 type TokenStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 

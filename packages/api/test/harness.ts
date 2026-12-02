@@ -114,7 +114,8 @@ export async function playGuesses(api: Api, playToken: string, guesses: string[]
   const games: GameResponse[] = [];
   for (const guess of guesses) {
     const response = await submitGuess(api, playToken, guess);
-    if (response.statusCode !== 200) throw new Error(`Guess "${guess}": status ${response.statusCode}: ${response.body}`);
+    if (response.statusCode !== 200)
+      throw new Error(`Guess "${guess}": status ${response.statusCode}: ${response.body}`);
     const game = response.json<GameResponse>();
     games.push(game);
     playToken = game.playToken;

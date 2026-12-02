@@ -103,7 +103,13 @@ describe('The end-of-game payload', () => {
     ];
 
     // Other players have finished already, so there is a Distribution to leak.
-    const api = await startApi({ now: day1, resultCounters: await countersWith([[solvedAt(2), 3], [failed, 1]]) });
+    const api = await startApi({
+      now: day1,
+      resultCounters: await countersWith([
+        [solvedAt(2), 3],
+        [failed, 1],
+      ]),
+    });
     const fresh = await api.inject({ method: 'POST', url: '/api/game', payload: {} });
     const games = await playGuesses(api, fresh.json<GameResponse>().playToken, wrong.slice(0, 5));
     const last = games.at(-1)!.playToken;
@@ -143,15 +149,39 @@ describe('Distribution and Beat Percentage', () => {
     // (3 + 1.5) / 9 = 50%.
     [
       'solved at 3 among a spread of Results',
-      [[solvedAt(1), 1], [solvedAt(2), 2], [solvedAt(3), 3], [solvedAt(6), 1], [failed, 2]],
+      [
+        [solvedAt(1), 1],
+        [solvedAt(2), 2],
+        [solvedAt(3), 3],
+        [solvedAt(6), 1],
+        [failed, 2],
+      ],
       solvedAt(3),
       { solved: [1, 2, 4, 0, 0, 1], failed: 2 },
       50,
     ],
     // Others: 3@2 + 1 failed = 4. Worse than failed: none. Same: 1. 0.5 / 4 = 12.5%.
-    ['failed', [[solvedAt(2), 3], [failed, 1]], failed, { solved: [0, 3, 0, 0, 0, 0], failed: 2 }, 12.5],
+    [
+      'failed',
+      [
+        [solvedAt(2), 3],
+        [failed, 1],
+      ],
+      failed,
+      { solved: [0, 3, 0, 0, 0, 0], failed: 2 },
+      12.5,
+    ],
     // Others: 1@1 + 3@4 = 4. Worse than @1: 3. Same: 1. 3.5 / 4 = 87.5%.
-    ['solved at 1', [[solvedAt(1), 1], [solvedAt(4), 3]], solvedAt(1), { solved: [2, 0, 0, 3, 0, 0], failed: 0 }, 87.5],
+    [
+      'solved at 1',
+      [
+        [solvedAt(1), 1],
+        [solvedAt(4), 3],
+      ],
+      solvedAt(1),
+      { solved: [2, 0, 0, 3, 0, 0], failed: 0 },
+      87.5,
+    ],
     // Others: 2@2, all ties. 1 / 2 = 50%.
     ['solved at 2 among only ties', [[solvedAt(2), 2]], solvedAt(2), { solved: [0, 3, 0, 0, 0, 0], failed: 0 }, 50],
     // Others: 4@1, all better. 0%.
@@ -166,7 +196,13 @@ describe('Distribution and Beat Percentage', () => {
   });
 
   test('another Puzzle Number’s finished games do not count', async () => {
-    const counters = await countersWith([[solvedAt(1), 5], [failed, 5]], 2);
+    const counters = await countersWith(
+      [
+        [solvedAt(1), 5],
+        [failed, 5],
+      ],
+      2,
+    );
     const api = await startApi({ now: day1, resultCounters: counters });
     const { endOfGame } = await finish(api, solvedAt(4));
     expect(endOfGame!.distribution).toEqual({ solved: [0, 0, 0, 1, 0, 0], failed: 0 });

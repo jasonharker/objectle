@@ -6,7 +6,15 @@ const distribution = { solved: [0, 2, 8, 4, 0, 1], failed: 3 };
 describe('distributionRows', () => {
   it('gives one row per Reveal Stage, then Not solved, scaled to the largest count', () => {
     const rows = distributionRows(distribution, { solved: true, revealStage: 3 });
-    expect(rows.map(({ label }) => label)).toEqual(['Stage 1', 'Stage 2', 'Stage 3', 'Stage 4', 'Stage 5', 'Stage 6', 'Not solved']);
+    expect(rows.map(({ label }) => label)).toEqual([
+      'Stage 1',
+      'Stage 2',
+      'Stage 3',
+      'Stage 4',
+      'Stage 5',
+      'Stage 6',
+      'Not solved',
+    ]);
     expect(rows.map(({ share }) => share)).toEqual([0, 0.25, 1, 0.5, 0, 0.125, 0.375]);
   });
 

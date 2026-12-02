@@ -71,7 +71,8 @@ async function contentDir(answerPool: Json[] = []): Promise<string> {
 /** A model file for each noun, whose bytes the render fingerprints cover. */
 async function writeModels(dir: string, vocabulary: { name: string; model: string }[]) {
   await mkdir(join(dir, 'models'));
-  for (const { name, model } of vocabulary) await writeFile(join(dir, model), glb({ asset: { version: '2.0' }, extras: name }));
+  for (const { name, model } of vocabulary)
+    await writeFile(join(dir, model), glb({ asset: { version: '2.0' }, extras: name }));
 }
 
 const readJson = async (dir: string, file: string) => JSON.parse(await readFile(join(dir, file), 'utf8'));
@@ -136,7 +137,10 @@ describe('saving an authored Answer Pool object', () => {
 
   test('adds a Guess Vocabulary noun to the Answer Pool, creating answer-pool.json if there is none', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'objectle-authoring-'));
-    await writeFile(join(dir, 'guess-vocabulary.json'), JSON.stringify([{ name: 'teapot', model: 'models/teapot.glb' }]));
+    await writeFile(
+      join(dir, 'guess-vocabulary.json'),
+      JSON.stringify([{ name: 'teapot', model: 'models/teapot.glb' }]),
+    );
     await writeModels(dir, [{ name: 'teapot', model: 'models/teapot.glb' }]);
     expect(await saveAuthoredObject(dir, authored('teapot'), assets('teapot'))).toEqual([]);
     expect((await readJson(dir, 'answer-pool.json')).map((entry: Json) => entry.noun)).toEqual(['teapot']);
@@ -145,7 +149,11 @@ describe('saving an authored Answer Pool object', () => {
   test.each([
     ['a noun outside the Guess Vocabulary', authored('kettle'), 'kettle is not in the Guess Vocabulary'],
     ['no Difficulty Rating', authored('teapot', { difficultyRating: undefined as never }), 'no Difficulty Rating'],
-    ['an unknown Difficulty Rating', authored('teapot', { difficultyRating: 'tricky' as never }), 'not easy, medium or hard'],
+    [
+      'an unknown Difficulty Rating',
+      authored('teapot', { difficultyRating: 'tricky' as never }),
+      'not easy, medium or hard',
+    ],
     [
       'four Stage Cameras',
       authored('teapot', { stageCameras: authored('teapot').stageCameras.slice(0, 4) as never }),
@@ -154,7 +162,10 @@ describe('saving an authored Answer Pool object', () => {
     [
       'a Stage Camera looking at its own position',
       authored('teapot', {
-        stageCameras: [...authored('teapot').stageCameras.slice(0, 4), { position: [0, 0, 1], target: [0, 0, 1], fov: 30 }] as never,
+        stageCameras: [
+          ...authored('teapot').stageCameras.slice(0, 4),
+          { position: [0, 0, 1], target: [0, 0, 1], fov: 30 },
+        ] as never,
       }),
       'Reveal Stage 5 has a Stage Camera that is not a position, a different target and a field of view',
     ],

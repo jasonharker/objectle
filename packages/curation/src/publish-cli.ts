@@ -50,7 +50,8 @@ const marker = '# objectle-content-image';
 const pendingTag = 'pending';
 
 /** An image reference with its registry: host[:port]/repository(:tag|@digest). Narrow enough to source in a shell. */
-const imagePattern = /^([\w.-]+(?::\d+)?)\/([a-z0-9]+(?:[._/-][a-z0-9]+)*)(?::([\w][\w.-]{0,127})|@(sha256:[0-9a-f]{64}))$/;
+const imagePattern =
+  /^([\w.-]+(?::\d+)?)\/([a-z0-9]+(?:[._/-][a-z0-9]+)*)(?::([\w][\w.-]{0,127})|@(sha256:[0-9a-f]{64}))$/;
 
 class Problem extends Error {}
 const fail = (message: string): never => {
@@ -68,7 +69,9 @@ interface ReadBack {
 // ponytail: line-based, not a YAML parser; it reads the two lines the GitOps
 // repo's objectle Deployment has always written this way.
 async function readBack(file: string): Promise<ReadBack> {
-  const lines = (await readFile(file, 'utf8').catch((error) => fail(`${file} can't be read: ${error.message}`))).split('\n');
+  const lines = (await readFile(file, 'utf8').catch((error) => fail(`${file} can't be read: ${error.message}`))).split(
+    '\n',
+  );
   const at = lines.findIndex((line) => /^\s*- name: OBJECTLE_LAUNCH_DATE\s*$/.test(line));
   if (at === -1) fail(`${file} sets no OBJECTLE_LAUNCH_DATE`);
   const launchDate = /^\s*value:\s*(["']?)([^"'\s]*)\1\s*$/.exec(lines[at + 1] ?? '')?.[2];
@@ -80,14 +83,20 @@ async function readBack(file: string): Promise<ReadBack> {
   if (markerLine === undefined) return { launchDate: launchDate! };
   const reference = /^\s*reference:\s*(\S+)\s+#/.exec(markerLine)?.[1] ?? '';
   const image = imagePattern.exec(reference);
-  if (!image) fail(`${file} has a content image marker naming ${JSON.stringify(reference)}, which is not an image reference`);
+  if (!image)
+    fail(`${file} has a content image marker naming ${JSON.stringify(reference)}, which is not an image reference`);
   return { launchDate: launchDate!, contentImage: image![3] === pendingTag ? undefined : reference, markerLine };
 }
 
-const manifestTypes = ['application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json'];
+const manifestTypes = [
+  'application/vnd.oci.image.manifest.v1+json',
+  'application/vnd.docker.distribution.manifest.v2+json',
+];
 
 async function request(method: string, url: string, headers: Record<string, string> = {}): Promise<Response> {
-  return fetch(url, { method, headers }).catch((error) => fail(`${url} can't be reached: ${error.cause?.message ?? error.message}`));
+  return fetch(url, { method, headers }).catch((error) =>
+    fail(`${url} can't be reached: ${error.cause?.message ?? error.message}`),
+  );
 }
 
 async function get(url: string, headers: Record<string, string> = {}): Promise<{ body: Buffer; type: string | null }> {
@@ -98,10 +107,11 @@ async function get(url: string, headers: Record<string, string> = {}): Promise<{
 
 /** The bytes of `name` in a tar archive, or undefined. */
 function untar(archive: Buffer, name: string): Buffer | undefined {
-  for (let at = 0; at + 512 <= archive.length; ) {
+  for (let at = 0; at + 512 <= archive.length;) {
     const header = archive.subarray(at, at + 512);
     if (header.every((byte) => byte === 0)) return undefined;
-    const text = (start: number, length: number) => header.toString('latin1', start, start + length).replace(/\0.*$/s, '');
+    const text = (start: number, length: number) =>
+      header.toString('latin1', start, start + length).replace(/\0.*$/s, '');
     const prefix = text(257, 6) === 'ustar' ? text(345, 155) : '';
     const path = posix.normalize((prefix ? `${prefix}/` : '') + text(0, 100)).replace(/^\/+/, '');
     const size = parseInt(text(124, 12).trim() || '0', 8);
@@ -155,7 +165,8 @@ async function imageContext(bundleDir: string, contextDir: string): Promise<void
   /** Each bundle file's shard; a file two nouns name goes with the first. */
   const shards = new Map<string, string>();
   const add = (path: unknown, noun: string) => {
-    if (typeof path !== 'string' || !staysInside(path)) fail(`bundle.json names ${JSON.stringify(path)}, which is not a bundle file`);
+    if (typeof path !== 'string' || !staysInside(path))
+      fail(`bundle.json names ${JSON.stringify(path)}, which is not a bundle file`);
     if (!shards.has(path as string)) shards.set(path as string, shardOf(noun));
   };
   for (const { name, model } of bundle.guessVocabulary ?? []) add(model, name);
@@ -165,9 +176,16 @@ async function imageContext(bundleDir: string, contextDir: string): Promise<void
   // Every file is checked before any is copied, so a failure leaves no half-filled context.
   const missing = [];
   for (const path of shards.keys()) {
-    if (!(await stat(join(bundleDir, path)).then((s) => s.isFile(), () => false))) missing.push(path);
+    if (
+      !(await stat(join(bundleDir, path)).then(
+        (s) => s.isFile(),
+        () => false,
+      ))
+    )
+      missing.push(path);
   }
-  if (missing.length > 0) fail(missing.map((path) => `bundle.json names ${path}, which is missing from ${bundleDir}`).join('\n'));
+  if (missing.length > 0)
+    fail(missing.map((path) => `bundle.json names ${path}, which is missing from ${bundleDir}`).join('\n'));
   for (const [path, shard] of shards) {
     const target = join(contextDir, 'shards', shard, path);
     await mkdir(dirname(target), { recursive: true });
@@ -210,7 +228,13 @@ async function deploy(file: string, image: string, now: Date, dryRun: boolean): 
     return;
   }
   const text = await readFile(file, 'utf8');
-  await writeFile(file, text.split('\n').map((each) => (each === markerLine ? line : each)).join('\n'));
+  await writeFile(
+    file,
+    text
+      .split('\n')
+      .map((each) => (each === markerLine ? line : each))
+      .join('\n'),
+  );
   console.log(`rewrote the content image marker line in ${file} to\n${line}`);
   console.log(`commit it as\n${message}`);
 }
@@ -244,7 +268,9 @@ async function guard(deployedDir: string, bundleDir: string, now: Date): Promise
   for (let puzzleNumber = 1; puzzleNumber <= active; puzzleNumber++) {
     const [was, is] = [deployed.nouns.get(puzzleNumber), nouns.get(puzzleNumber)];
     if (was !== is) {
-      differences.push(`Puzzle Number ${puzzleNumber} is ${name(was)} in the deployed bundle but ${name(is)} in the new one`);
+      differences.push(
+        `Puzzle Number ${puzzleNumber} is ${name(was)} in the deployed bundle but ${name(is)} in the new one`,
+      );
     }
   }
   if (differences.length > 0) {
@@ -274,7 +300,8 @@ const publishTag = /^[0-9a-f]{8}-(\d+)$/;
 /** Content image retention: keep the deployed image, newer publishes and the five images before it; delete the rest. */
 async function retain(reference: string, dryRun: boolean): Promise<void> {
   const [, host, repository, deployedTag] = imagePattern.exec(reference)!;
-  if (repository !== contentRepository) fail(`retention touches only the ${contentRepository} repository, not ${repository}`);
+  if (repository !== contentRepository)
+    fail(`retention touches only the ${contentRepository} repository, not ${repository}`);
   const base = `http://${host}/v2/${repository}`;
   const { body } = await get(`${base}/tags/list`);
   const tags: string[] = JSON.parse(body.toString('utf8')).tags ?? [];
@@ -283,7 +310,8 @@ async function retain(reference: string, dryRun: boolean): Promise<void> {
   const digestOf = async (tag: string): Promise<string> => {
     const response = await request('HEAD', `${base}/manifests/${tag}`, { accept: manifestTypes.join(', ') });
     const digest = response.headers.get('docker-content-digest');
-    if (!response.ok || digest === null) fail(`${repository}:${tag} answered ${response.status} with no manifest digest`);
+    if (!response.ok || digest === null)
+      fail(`${repository}:${tag} answered ${response.status} with no manifest digest`);
     return digest!;
   };
   const digests = new Map<string, string>();
@@ -314,7 +342,8 @@ async function retain(reference: string, dryRun: boolean): Promise<void> {
 
   // Newest publish first, then the tags that are not publish tags.
   const listed = [...tags].sort((a, b) => (build(b) || -1) - (build(a) || -1));
-  for (const tag of listed.filter((tag) => reasons.has(tag))) console.log(`keep ${repository}:${tag} (${reasons.get(tag)})`);
+  for (const tag of listed.filter((tag) => reasons.has(tag)))
+    console.log(`keep ${repository}:${tag} (${reasons.get(tag)})`);
   const doomed = older.filter((tag) => !reasons.has(tag));
   if (doomed.length === 0) {
     console.log(`nothing to delete from ${repository}`);
@@ -340,9 +369,11 @@ async function retain(reference: string, dryRun: boolean): Promise<void> {
   // Read the registry back: the deleted tags are gone and every kept tag still names its image.
   const left: string[] = JSON.parse((await get(`${base}/tags/list`)).body.toString('utf8')).tags ?? [];
   const lingering = doomed.filter((tag) => left.includes(tag));
-  if (lingering.length > 0) fail(`the registry still lists ${lingering.map((tag) => `${repository}:${tag}`).join(', ')}`);
+  if (lingering.length > 0)
+    fail(`the registry still lists ${lingering.map((tag) => `${repository}:${tag}`).join(', ')}`);
   for (const tag of reasons.keys()) {
-    if (!left.includes(tag) || (await digestOf(tag)) !== digests.get(tag)) fail(`kept tag ${repository}:${tag} no longer names its image`);
+    if (!left.includes(tag) || (await digestOf(tag)) !== digests.get(tag))
+      fail(`kept tag ${repository}:${tag} no longer names its image`);
   }
 }
 

@@ -30,7 +30,7 @@ function concat(parts: Uint8Array[]): Uint8Array {
 export function simpleLosslessWebp(webp: Uint8Array): Uint8Array {
   if (latin1(webp, 0) !== 'RIFF' || latin1(webp, 8) !== 'WEBP') throw new Error('the encoder did not write a WebP');
   const view = new DataView(webp.buffer, webp.byteOffset, webp.byteLength);
-  for (let offset = 12; offset + 8 <= webp.length; ) {
+  for (let offset = 12; offset + 8 <= webp.length;) {
     const length = view.getUint32(offset + 4, true);
     if (latin1(webp, offset) === 'VP8L') {
       const chunk = webp.subarray(offset, offset + 8 + length + (length % 2));

@@ -32,7 +32,8 @@ async function contentDir(): Promise<string> {
       })),
     ),
   );
-  for (const index of [0, 1]) await writeFile(join(dir, `models/model-${index}.glb`), caddyModel([0.5, 0.2 + index / 10, 0.1]));
+  for (const index of [0, 1])
+    await writeFile(join(dir, `models/model-${index}.glb`), caddyModel([0.5, 0.2 + index / 10, 0.1]));
   await writeFile(join(dir, 'answer-pool.json'), '[]');
   await writeFile(join(dir, 'pins.json'), '[]');
   return dir;
@@ -103,7 +104,10 @@ describe.skipIf(chromiumPath() === undefined)('the stage-authoring tool', { time
     for (const [index, { assets }] of entry.revealStages.entries()) {
       expect(stageAssetProblems(index + 1, await readFile(join(dir, assets[0])))).toEqual([]);
     }
-    const built = await buildContent(dir, join(dir, 'bundle'), { launchDate: '2027-03-01', now: new Date('2027-03-01T20:00:00Z') });
+    const built = await buildContent(dir, join(dir, 'bundle'), {
+      launchDate: '2027-03-01',
+      now: new Date('2027-03-01T20:00:00Z'),
+    });
     expect(built.problems).toEqual([]);
 
     // Reopened, the tool shows what was saved.
@@ -126,7 +130,9 @@ describe.skipIf(chromiumPath() === undefined)('the stage-authoring tool', { time
         await route.continue();
       },
     );
-    const kettleLoaded = page.waitForResponse((response) => new URL(response.url()).searchParams.get('noun') === 'kettle');
+    const kettleLoaded = page.waitForResponse(
+      (response) => new URL(response.url()).searchParams.get('noun') === 'kettle',
+    );
     await page.getByLabel('Answer Pool object').selectOption('kettle');
     await page.getByLabel('Answer Pool object').selectOption('tea caddy');
     await page.getByText('Model loaded: tea caddy').waitFor();
@@ -145,9 +151,9 @@ describe.skipIf(chromiumPath() === undefined)('the stage-authoring tool', { time
     expect(entry.noun).toBe('tea caddy');
     // The two models differ only in their body colour: tea caddy's is [0.5, 0.2, 0.1], kettle's [0.5, 0.3, 0.1].
     const stage6 = glbJson(await readFile(join(dir, entry.revealStages[5].assets[0])));
-    const [red, green] = stage6.materials.map((material: Json) => material.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1]).find(
-      ([r]: number[]) => Math.abs(r - 0.5) < 0.01,
-    );
+    const [red, green] = stage6.materials
+      .map((material: Json) => material.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1])
+      .find(([r]: number[]) => Math.abs(r - 0.5) < 0.01);
     expect(red).toBeCloseTo(0.5, 2);
     expect(green).toBeCloseTo(0.2, 2);
   });

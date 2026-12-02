@@ -108,7 +108,10 @@ export function lookOf({ scene, materialIndex }: SourceModel, look: Look, textMa
       if (look === 'clay') return new MeshStandardMaterial({ color: clayColour, side: source.side });
       if (look === 'text') {
         const index = materialIndex.get(source);
-        return textMaterial(source, textMarks.filter(({ material }) => material === index));
+        return textMaterial(
+          source,
+          textMarks.filter(({ material }) => material === index),
+        );
       }
       return source;
     };
@@ -142,7 +145,13 @@ export function stageRenderer(canvas: HTMLCanvasElement, pixelRatio = 1): WebGLR
 }
 
 /** Draw `object` from `stageCamera` into the renderer's canvas at `size` pixels square. */
-export function drawFrame(renderer: WebGLRenderer, object: Object3D, stageCamera: StageCamera, bounds: Sphere, size: number) {
+export function drawFrame(
+  renderer: WebGLRenderer,
+  object: Object3D,
+  stageCamera: StageCamera,
+  bounds: Sphere,
+  size: number,
+) {
   renderer.setSize(size, size, false);
   const scene = new Scene().add(object);
   renderer.render(scene, cameraOf(stageCamera, bounds));
@@ -199,7 +208,11 @@ export function stageCameraProblems(
 
 const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) =>
   new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(`the canvas could not be encoded as ${type}`))), type, quality),
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error(`the canvas could not be encoded as ${type}`))),
+      type,
+      quality,
+    ),
   );
 
 /** Reveal Stage `revealStage` (1-5) as its asset: a 1024×1024 lossless WebP without metadata. */
@@ -240,6 +253,7 @@ export async function renderRevealStages(
   );
   if (problems.length > 0) return { problems, images: [], model: new Uint8Array() };
   const images: Uint8Array[] = [];
-  for (const [index, camera] of stageCameras.entries()) images.push(await stageImage(renderer, model, index + 1, camera));
+  for (const [index, camera] of stageCameras.entries())
+    images.push(await stageImage(renderer, model, index + 1, camera));
   return { problems, images, model: await stageModel(model, stageCameras[4]) };
 }

@@ -27,7 +27,11 @@ try {
 }
 const [command, contentDir, ...nouns] = parsed.positionals;
 const port = Number(parsed.values.port ?? 5174);
-if (contentDir === undefined || !Number.isInteger(port) || (command === 'serve' ? nouns.length > 0 : command !== 'render')) {
+if (
+  contentDir === undefined ||
+  !Number.isInteger(port) ||
+  (command === 'serve' ? nouns.length > 0 : command !== 'render')
+) {
   console.error(usage);
   process.exit(2);
 }
@@ -49,10 +53,9 @@ if (command === 'serve') {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${url}render.html`);
     await page.waitForFunction(() => typeof window.renderAnswerPool === 'function');
-    problems = await page.evaluate((nouns) => window.renderAnswerPool(nouns), nouns).catch((error: Error) => [
-      ...errors,
-      `rendering failed: ${error.message}`,
-    ]);
+    problems = await page
+      .evaluate((nouns) => window.renderAnswerPool(nouns), nouns)
+      .catch((error: Error) => [...errors, `rendering failed: ${error.message}`]);
   } finally {
     await browser.close();
     await server.close();
