@@ -11,7 +11,21 @@ export default defineConfig(
   tseslint.configs.strictTypeChecked,
   {
     languageOptions: {
-      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname + '/../..' },
+      parserOptions: {
+        projectService: { allowDefaultProject: ['tools/lint/eslint.config.js'] },
+        tsconfigRootDir: `${import.meta.dirname}/../..`,
+      },
+    },
+    rules: {
+      // Numbers stringify the same everywhere; the recommendedTypeChecked default.
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+    },
+  },
+  {
+    files: ['packages/*/test/**'],
+    rules: {
+      // A wrong assertion throws and fails the test, which is what a test wants.
+      '@typescript-eslint/no-non-null-assertion': 'off',
     },
   },
 );
