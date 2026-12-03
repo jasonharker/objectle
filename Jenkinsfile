@@ -29,6 +29,10 @@ spec:
     - sleep
     args:
     - 99d
+    # The 1Gi LimitRange default OOM-kills the executor mid-build.
+    resources:
+      requests: {cpu: 200m, memory: 256Mi}
+      limits: {cpu: "1", memory: 4Gi}
   - name: git
     image: alpine/git:2.54.0
     command:
